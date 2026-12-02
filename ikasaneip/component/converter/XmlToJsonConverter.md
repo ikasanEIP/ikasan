@@ -7,7 +7,7 @@
 
 <img src="../../developer/docs/quickstart-images/message-translator.png" width="200px" align="left">The main responsibility of a converter is to convert from one POJO type to another. A coverter acts as an adapter between components requiring different input types.
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html)
-[JsonXmlConverter](src/main/java/org/ikasan/component/converter/xml/JsonXmlConverter.java) is an implementation of the [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java)
+[JsonXmlConverter](src/main/java/org/ikasan/component/converter/xml/JsonXmlConverter.java) is an implementation of the [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java)
 . 
 
 The purpose of this converter is to take an XML payload and convert it to a JSON payload. It does this by delegating to a [Marshaller](../../marshaller/xml-marshaller/src/main/java/org/ikasan/marshaller/Marshaller.java).

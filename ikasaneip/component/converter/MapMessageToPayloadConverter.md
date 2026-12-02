@@ -9,7 +9,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [Map Message to Payload Converter](./src/main/java/org/ikasan/component/converter/filetransfer/MapMessageToPayloadConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates a JMS [MapMessge](https://javaee.github.io/javaee-spec/javadocs/javax/jms/MapMessage.html)
 into an [Payload](../endpoint/filetransfer/common/src/main/java/org/ikasan/filetransfer/Payload.java), by retrieving the content Object
 from the MapMessage using the content attribute name provided on the configuration and converting it to a Payload. 

@@ -14,7 +14,7 @@ The metadata package provide helper implementations to:
   - Flows 
 
 A contract has been defined in order to support both the serialisation and de-serialisation of a configured resources 
-called [ConfigurationMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/ConfigurationMetaDataProvider.java).
+called [ConfigurationMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/model/ConfigurationMetaDataProvider.java).
 
 ````java
 public interface ConfigurationMetaDataProvider<T>
@@ -101,7 +101,7 @@ The JSON below is an example of the meta data for a configuration resource:
 ````
  
 A contract has been defined in order to support extraction of a configured resources from Ikasan runtime and to convert them meta data format,
-called [ConfigurationMetaDataExtractor](../spec/metadata/src/main/java/org/ikasan/spec/metadata/ConfigurationMetaDataExtractor.java).
+called [ConfigurationMetaDataExtractor](../spec/metadata/src/main/java/org/ikasan/spec/metadata/model/ConfigurationMetaDataExtractor.java).
 
 
 ````java

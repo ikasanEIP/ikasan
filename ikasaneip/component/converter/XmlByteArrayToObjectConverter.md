@@ -8,7 +8,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [XML Byte Array to Object Converter](./src/main/java/org/ikasan/component/converter/xml/XmlByteArrayToObjectConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates a byte[] representation of an XML String and converts it to a
 [JAXB Object](https://docs.oracle.com/javase/tutorial/jaxb/intro/index.html) which is a materialised Java POJO
 that has been initialised with the contents of the XML. 

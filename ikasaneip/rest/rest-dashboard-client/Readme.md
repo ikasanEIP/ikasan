@@ -1,4 +1,4 @@
-[../](../../Readme.md)
+[../](../../../README.md)
 ![IKASAN](../../developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # REST Dashboard Client
 
@@ -270,6 +270,5 @@ public class DashboardClientConfig {
 
 ## See Also
 
-- [Ikasan Dashboard REST API Documentation](../rest-dashboard/Readme.md)
-- [Ikasan Security Configuration](../../spec/service/security/Readme.md)
-- [Ikasan Metrics Documentation](../../spec/service/metrics/Readme.md)
+- [Ikasan Dashboard REST API Documentation](../../visualisation/dashboard/dashboard-rest.md)
+- [Ikasan Security Configuration](../../spec/service/security/README.md)

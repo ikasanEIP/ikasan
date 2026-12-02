@@ -1,4 +1,4 @@
-[../](../../Readme.md)
+[../](../../README.md)
 ![IKASAN](../developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Recovery Manager
 The [Ikasan Scheduled Recovery Manager](./src/main/java/org/ikasan/recovery/ScheduledRecoveryManager.java) is an implementation of

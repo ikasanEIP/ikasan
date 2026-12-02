@@ -1,4 +1,4 @@
-[../](../../../Readme.md)
+[../](../../../README.md)
 ![Problem Domain](quickstart-images/Ikasan-title-transparent.png)
 # Ikasan Getting Started Guide
 
@@ -47,9 +47,9 @@ Running Ikasan Integration Module (IM) on single JVM does not require any any pr
 |  [spring-boot-builder-pattern](../../sample/spring-boot/builder-pattern/README.md) |
 |  [spring-boot-file](../../sample/spring-boot/file/README.md) |
 |  [spring-boot-jms](../../sample/spring-boot/jms/README.md) |
-|  [spring-boot-ftp](../../sample/spring-boot/ftp/README.md) |
+|  [spring-boot-ftp](../../sample/spring-boot/ftp-jms/README.md) |
 |  [spring-boot-ftp-jms](../../sample/spring-boot/ftp-jms/README.md) |
-|  [spring-boot-sftp](../../sample/spring-boot/sftp/README.md) |
+|  [spring-boot-sftp](../../sample/spring-boot/sftp-jms/README.md) |
 |  [spring-boot-sftp-jms](../../sample/spring-boot/sftp-jms/README.md) |
 
 ### Using the Ikasan maven archetypes

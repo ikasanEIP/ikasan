@@ -1,4 +1,4 @@
-[../](../../../Readme.md)
+[../](../../../README.md)
 ![Ikasan](quickstart-images/Ikasan-title-transparent.png)
 # Release Instructions
 The following are the standard instructions for an Ikasan binary release.

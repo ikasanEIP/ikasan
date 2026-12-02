@@ -9,7 +9,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [Map Message to Object Converter](./src/main/java/org/ikasan/component/converter/jms/MapMessageToObjectConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates a JMS [MapMessge](https://javaee.github.io/javaee-spec/javadocs/javax/jms/MapMessage.html)
 into an [Object](https://docs.oracle.com/javase/8/docs/api/java/lang/Object.html), by retrieving the Object from the MapMessage using the 
 attribute name provided on the configuration. 

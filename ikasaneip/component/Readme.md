@@ -1,4 +1,4 @@
-[../](../../Readme.md)
+[../](../../README.md)
 ![IKASAN](../developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Component Guide
  
@@ -54,7 +54,7 @@ In order to create your own converter you need to implement [Converter Interface
 - [Map Message to Payload Converter](converter/MapMessageToPayloadConverter.md)
 - [Object Message to Object Converter](converter/ObjectMessageToObjectConverter.md)
 - [Object to XML String Converter](converter/ObjectToXmlStringConverter.md)
-- [Payload to XML Document Converter](converter/PayloadToXmlDocumentConverter.md)
+- [To XML Document Converter](converter/ToXmlDocumentConverter.md)
 - [Text Message to String Converter](converter/TextMessageToStringConverter.md)
 - [Threadsafe XSLT Converter](converter/ThreadSafeXsltConverter.md)
 - [XML Byte Array to Object Converter](converter/XmlByteArrayToObjectConverter.md)

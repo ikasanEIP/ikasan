@@ -1,4 +1,4 @@
-[../](../../../Readme.md)
+[../](../../../README.md)
 ![Problem Domain](quickstart-images/Ikasan-title-transparent.png)
 # Ikasan Developer Pre-Requisites
 
@@ -59,14 +59,18 @@ IkasanEIP will support any language which compiles to bytecode and runs within t
 For more details on Java see [http://www.oracle.com/technetwork/java](http://www.oracle.com/technetwork/java)
 
 ### Version
-IkasanEIP version 4.0.x requires Java 17.
+IkasanEIP version 5.1.x is compiled for Java 25 (see `maven.compiler.source` / `maven.compiler.target` in
+[ikasaneip/pom.xml](../../pom.xml)), so you need JDK 25 or later. The CI build (see [.travis.yml](../../../.travis.yml))
+currently runs on OpenJDK 26.
+
+Earlier release lines had lower requirements, for example IkasanEIP 4.0.x requires Java 17.
 
 
 ### Installation
 
 Download the JDK appropriate for your Operating System.
 
-IkasanESB is built on AdoptOpenJDK, although most JDK's will work should you choose an alternative. All Java JDK downloads are available from [https://adoptopenjdk.net](https://adoptopenjdk.net)
+Any OpenJDK distribution of the required version should work. AdoptOpenJDK is now Eclipse Temurin, available from [https://adoptium.net](https://adoptium.net)
 
 Install by following the JDK installation instructions.
 
@@ -95,14 +99,7 @@ You can test your installation by starting a new command line session and typing
 
 This should reflect the Java JDK version you have just installed.
 
-For instance – the line in bold depicts the important information.
-
-Expected JDK 17 version output
-```
-openjdk version "17.0.2" 2022-01-18
-OpenJDK Runtime Environment (build 17.0.2+8-86)
-OpenJDK 64-Bit Server VM (build 17.0.2+8-86, mixed mode, sharing)
-```
+The first line of the output should report the JDK version required above, for example `openjdk version "25..."`.
 
 ## Maven
 
@@ -112,11 +109,11 @@ For more details on Maven see [http://maven.apache.org](http://maven.apache.org/
 
 ### Version
 
-IkasanEIP version 4.x.y+ requires at least Maven 3.3.x, but has been validated up to Maven 3.5.3.
+The CI build for IkasanEIP 5.1.x uses Maven 3.9.16 (see [.travis.yml](../../../.travis.yml)). Use a recent Maven 3.9.x release.
 
 ### Installation
 
-Download the latest 3.5.3 Maven binary from [http://maven.apache.org/download.cgi](http://maven.apache.org/download.cgi)
+Download a Maven 3.9.x binary from [https://maven.apache.org/download.cgi](https://maven.apache.org/download.cgi)
 
 Unzip the image under ${devtools\_install\_dir}.
 
@@ -146,17 +143,10 @@ mvn --version
 
 This should reflect the Maven version you have just installed.
 
-For instance – the bold output depicts the important information,
-
-```
-Java HotSpot(TM) 64-Bit Server VM warning: ignoring option MaxPermSize=128m; support was removed in 8.0
-Apache Maven 3.5.3 (3383c37e1f9e9b3bc3df5050c29c8aff9f295297; 2018-02-24T19:49:05Z)
-Maven home: /opt/platform/maven-platform/apache-maven-3.5.3
-Java version: 11.0.8, vendor: AdoptOpenJDK
-Java home: /Library/Java/JavaVirtualMachines/adoptopenjdk-11.jdk/Contents/Home
-Default locale: en_GB, platform encoding: UTF-8
-OS name: "mac os x", version: "10.13.3", arch: "x86_64", family: "mac"
-```
+Check that the output reports:
+- `Apache Maven 3.9.x`
+- `Java version` matching the JDK installed above (25 or later)
+- `Java home` pointing to that JDK
 
 ### update mvn settings.xml 
 Your default Maven settings.xml can be found under your Maven .m2 directory, located under your user home dir by default.

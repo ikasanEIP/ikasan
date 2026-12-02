@@ -1,7 +1,9 @@
-[![Build Status](https://travis-ci.org/ikasanEIP/ikasan.svg?branch=3.1.x)](https://travis-ci.org/ikasanEIP/ikasan)
-
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
+
+> **Note:** This page currently covers only the upgrade from 3.2.0 to 3.3.0.
+> Upgrade notes for later releases (3.3.x through 5.1.x) have not been written yet.
+> Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
 
 ## Summary
 This document details the changes required to migrate from Ikasaneip-3.2.0 to Ikasaneip-3.3.0.

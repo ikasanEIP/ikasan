@@ -53,19 +53,23 @@ We will be using IntelliJ for the rest of this demonstration.
 ## Create a Project
 In IntelliJ select `File/New/Project...`
 
-Ensure you select JDK 11 as the SDK for this new project.
+Ensure you select the JDK version required by your Ikasan version as the SDK for this new project
+(JDK 25 or later for Ikasan 5.1.x; see [Developer Pre-Requisites](./DeveloperPreRequisites.md)).
 Select Maven, tick the checkbox "Create from archetype", then select "Add Archetype".
 ![Login](quickstart-images/IntelliJ-new-project-screen1.png) 
 
 Add the coordinates of the archetype to use, for this example we will use a vanilla Ikasan archetype
-based on Ikasan version 3.1.0. See [Ikasan Maven Archetypes](#ikasan-maven-archetypes) at the end of this page for a full list. 
+based on Ikasan version 5.1.0. See [Ikasan Maven Archetypes](#ikasan-maven-archetypes) at the end of this page for a full list. 
 
 If you are using a different Ikasan version ensure you specify the correct version.
+
+_NOTE: The screenshots and generated file listings in this guide were captured with Ikasan 3.1.0.
+A project generated from a 5.1.x archetype will differ in detail (for example dependency versions in the generated `pom.xml`)._
 
 For instance, 
 - GroupId --> `org.ikasan`
 - ArtefactId --> `ikasan-standalone-vanilla-im-maven-plugin`
-- Version --> `3.1.0`
+- Version --> `5.1.0`
 
 ![Login](quickstart-images/IntelliJ-new-vanilla-archetype-screen1.png)
 Select Ok.
