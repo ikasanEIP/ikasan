@@ -40,6 +40,8 @@ mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Pci -DskipT
 | `ikasaneip/sample` | Sample integration modules |
 | `ikasaneip/visualisation` | Documentation for the Dashboard and Enterprise Scheduler |
 
+Every module is listed in the [Module Index](ikasaneip/MODULES.md). AI agents and new contributors should also read [AGENTS.md](AGENTS.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md).
