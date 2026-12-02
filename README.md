@@ -8,7 +8,7 @@ splitters, routers, filters, brokers, producers) based on standard integration p
 Operational services such as recovery, exclusion, hospital (resubmission), replay, wiretap and configuration
 are bound to every flow automatically.
 
-See [A Quick Overview](./QuickOverview.md) for the main concepts.
+See [A Quick Overview](./QuickOverview.md) for the main concepts, and [ARCHITECTURE.md](./ARCHITECTURE.md) for how the runtime works.
 
 ## Building from source
 
