@@ -2,6 +2,7 @@
 
 A guide for AI coding agents and new developers working in this repository.
 For what Ikasan is, start with the [README](README.md) and [A Quick Overview](QuickOverview.md).
+For how the runtime works (event lifecycle, failure handling, transactions), read [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Repository at a glance
 
