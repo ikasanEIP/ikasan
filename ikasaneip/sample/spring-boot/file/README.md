@@ -14,7 +14,7 @@ sample-spring-boot-file provides example of integration module using local file 
   * File Producer - delivers file to local file system
 
 ## How to construct sourceFileFlow using builder pattern
-Check out the source code at [Application](src/main/java/org/ikasan/sample/spring/boot/builderpattern/Application.java)
+Check out the source code at [Application](src/main/java/com/ikasan/sample/spring/boot/builderpattern/Application.java)
 ```java
 
 Flow sourceFlow = moduleBuilder.getFlowBuilder("sourceFileFlow")

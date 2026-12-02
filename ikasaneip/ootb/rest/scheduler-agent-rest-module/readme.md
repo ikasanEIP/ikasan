@@ -22,7 +22,7 @@ The set of REST endpoints which allows you to:
 | Service Context | {module-root-context}/rest/moduleControl/{moduleName} |
 | Requires Path parameter moduleName | Module Name |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Returns | HTTP 200 status and json serialised [ModuleDto](src/main/java/org/ikasan/rest/module/dto/ModuleDto.java) |
+| Returns | HTTP 200 status and json serialised [ModuleDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/ModuleDto.java) |
  
  <details>
     <summary>Click to view the sample JSON payload provided by the service.</summary>
@@ -56,7 +56,7 @@ The set of REST endpoints which allows you to:
 | Requires Path parameter moduleName | Module Name |
 | Requires Path parameter flowName | Flow Name |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Returns | HTTP 200 status with below payload. A json serialised [FlowDto](src/main/java/org/ikasan/rest/module/dto/FlowDto.java) |
+| Returns | HTTP 200 status with below payload. A json serialised [FlowDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/FlowDto.java) |
 
 <details>
     <summary>Click to view the sample JSON payload provided by the service.</summary>
@@ -80,7 +80,7 @@ The set of REST endpoints which allows you to:
 | Request Method | PUT |
 | Service Context | {module-root-context}/rest/moduleControl |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Payload | A json serialised [ChangeFlowStateDto](src/main/java/org/ikasan/rest/module/dto/ChangeFlowStateDto.java) |
+| Payload | A json serialised [ChangeFlowStateDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/ChangeFlowStateDto.java) |
 | Returns | HTTP 200 status if state was changed successfully. |
 
 <details>
@@ -105,7 +105,7 @@ The set of REST endpoints which allows you to:
 | Request Method | PUT |
 | Service Context | {module-root-context}/rest/moduleControl/startupMode |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Payload | A json serialised [ChangeFlowStartupModeDto](src/main/java/org/ikasan/rest/module/dto/ChangeFlowStartupModeDto.java) |
+| Payload | A json serialised [ChangeFlowStartupModeDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/ChangeFlowStartupModeDto.java) |
 | Returns | HTTP 200 status if startup type was changed successfully. |
 
 <details>
@@ -134,7 +134,7 @@ REST endpoints which allows user to resubmit or ignore excluded events.
 | Request Method | PUT |
 | Service Context | {module-root-context}/rest/resubmission |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Payload | A json serialised [ResubmissionRequestDto](src/main/java/org/ikasan/rest/module/dto/ResubmissionRequestDto.java) |
+| Payload | A json serialised [ResubmissionRequestDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/ResubmissionRequestDto.java) |
 | Returns | HTTP 200 status if startup type was changed successfully. |
 
 <details>
@@ -164,7 +164,7 @@ REST endpoints which allows user to replay given recorded event.
 | Request Method | PUT |
 | Service Context | {module-root-context}/rest/replay |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN} |
-| Payload | A json serialised [ReplayRequestDto](src/main/java/org/ikasan/rest/module/dto/ReplayRequestDto.java) |
+| Payload | A json serialised [ReplayRequestDto](../../../rest/rest-module/src/main/java/org/ikasan/rest/module/dto/ReplayRequestDto.java) |
 | Returns | HTTP 200 status if startup type was changed successfully. |
 
 <details>

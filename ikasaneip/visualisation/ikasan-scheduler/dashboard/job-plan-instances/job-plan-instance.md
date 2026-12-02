@@ -23,6 +23,6 @@ Click [here](./job-plan-instance-tree-view-tab.md) for more details of the Job P
 ![img.png](../../../images/job-plan-instance-job-instances-tab.png)
 
 ## Job Plan Instance Audit Tab
-[Job Plan Instance Job Audit Tab](./job-plan-instance-job-audit-tab.md)
+[Job Plan Instance Job Audit Tab](./job-plan-instance-audit-tab.md)
 
 ![img.png](../../../images/job-plan-instance-audit-tab.png)

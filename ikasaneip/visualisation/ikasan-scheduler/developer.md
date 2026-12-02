@@ -205,7 +205,7 @@ We'll now move onto getting a Job Plan deployed to the Ikasan Enterprise Schedul
 
 ## Ikasan Enterprise Scheduler Job Plan Demo
 The Job Plan Demo is a sample maven project that contains some classes that delegate to the [Ikasan Enterprise Scheduler Job Plan Builder](./job-orchestration/builder/readme.md)
-classes. It then uses the [Ikasan Enterprise Scheduler Provision Services](./rest/scheduler-provision-service.md) to deploy the sample job plan that is created.
+classes. It then uses the [Ikasan Enterprise Scheduler Provision Services](./rest/job-plan-provision-service.md) to deploy the sample job plan that is created.
 The Job Plan Demo is based on the archetype `ikasan-job-plan-builder-demo-maven-plugin`. See [ikasan-job-plan-builder-demo-maven-plugin](./developer/mvn-archetypes/ikasan-job-plan-builder-demo/Readme.md) for
 more details.
 

@@ -9,7 +9,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [Object Message to XML String Converter](./src/main/java/org/ikasan/component/converter/xml/ObjectToXMLStringConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates a [JAXB Object](https://docs.oracle.com/javase/tutorial/jaxb/intro/index.html)
 into an XML representation of that Object as a String. 
 <br/>

@@ -37,7 +37,7 @@ Authentication and Authorization Service.
 |-----------------|------------------------------------------------------------------------------------------------|
 | Request Method  | POST                                                                                           |
 | Service Context | {dashboard-root-context}/authenticate                                                          |
-| Payload         | A json serialised  [JwtRequest](src/main/java/org/ikasan/rest/dashboard/model/JwtRequest.java) |
+| Payload         | A json serialised  [JwtRequest](../../rest/rest-dashboard-client/src/main/java/org/ikasan/dashboard/model/JwtRequest.java) |
 
 <details>
     <summary>Click to view the sample JSON payload expected by the service.</summary>
@@ -1392,7 +1392,7 @@ Aggregation service for module metadata produced by the Ikasan Topology service.
 | Request Method                       | PUT                                                                                                                |
 | Service Context                      | {dashboard-root-context}/rest/module/metadata                                                                      |
 | Requires 'Authorization' HTTP Header | Bearer {JWT TOKEN}                                                                                                 |
-| Payload                              | A json serialised [ModuleMetaData](../../spec/metadata/src/main/java/org/ikasan/spec/metadata/ModuleMetaData.java) |
+| Payload                              | A json serialised [ModuleMetaData](../../spec/metadata/src/main/java/org/ikasan/spec/metadata/model/ModuleMetaData.java) |
 
 
 <details>

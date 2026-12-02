@@ -9,7 +9,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [To XML Document Converter](./src/main/java/org/ikasan/component/converter/xml/ToXmlDocumentConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates the following input source to an XML [Document](https://docs.oracle.com/javase/8/docs/api/org/w3c/dom/Document.html)
 - A primative byte array (byte[]).
 - A Java [String](https://docs.oracle.com/javase/8/docs/api/java/lang/String.html)

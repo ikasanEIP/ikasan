@@ -9,7 +9,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [Object Message to Objcet Converter](./src/main/java/org/ikasan/component/converter/jms/ObjectMessageToObjectConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that translates a JMS [ObjectMessge](https://javaee.github.io/javaee-spec/javadocs/javax/jms/ObjectMessage.html)
 into an [Object](https://docs.oracle.com/javase/8/docs/api/java/lang/Object.html), by retrieving the content Object
 from the ObjectMessge and returning this Object. 

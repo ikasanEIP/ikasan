@@ -8,7 +8,7 @@
 Read more about EIP [Translators](http://www.enterpriseintegrationpatterns.com/patterns/messaging/MessageTranslator.html).  
 
 The [XSLT Converter](src/main/java/org/ikasan/component/converter/xml/XsltConverter.java)
-is an implementation of the  [Converter Interface](../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
+is an implementation of the  [Converter Interface](../../spec/component/src/main/java/org/ikasan/spec/component/transformation/Converter.java). 
 It provides a mechanism that applies an [XSLT](https://docs.oracle.com/javase/tutorial/jaxp/xslt/transformingXML.html) against an XML payload,
 subsequently transforming it to another XML format, or other formats that are supported by XSLT.
 

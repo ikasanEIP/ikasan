@@ -34,7 +34,7 @@ There is also the feature that takes a backup of the database when the module is
 | eai.h2.port.number.step (Deprecated)        | The amount to increment the port number when testing the EAI module db                 | 1000           |
 
 If other H2 databases are used by a module, developers can add a configuration to their module to support H2 database 
-backups using the pattern provided in [IkasanBackupAutoConfiguration.java](./src/main/java/org/ikasan/backup/IkasanBackupAutoConfiguration.java).
+backups using the pattern provided in [IkasanBackupAutoConfiguration.java](./src/main/java/org/ikasan/backup/h2/IkasanBackupAutoConfiguration.java).
 
 It is possible to disable this feature by adding:
 

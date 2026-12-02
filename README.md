@@ -1,6 +1,50 @@
-[![Build Status](https://travis-ci.org/ikasanEIP/ikasan.svg?branch=3.1.x)](https://travis-ci.org/ikasanEIP/ikasan)
-
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
+
+# Ikasan Enterprise Integration Platform
+
+Ikasan is an open source Enterprise Integration Platform (EIP) for Java. You build **integration modules**,
+each holding one or more **flows**. A flow is a chain of **components** (consumers, converters, translators,
+splitters, routers, filters, brokers, producers) based on standard integration patterns.
+Operational services such as recovery, exclusion, hospital (resubmission), replay, wiretap and configuration
+are bound to every flow automatically.
+
+See [A Quick Overview](./QuickOverview.md) for the main concepts.
+
+## Building from source
+
+Prerequisites: JDK 25 or later and Maven 3.9.x (see [Developer Pre-Requisites](ikasaneip/developer/docs/DeveloperPreRequisites.md)).
+
+The Maven build lives under `ikasaneip/`. To build and run the tests as CI does (see [.travis.yml](.travis.yml)):
+
+```bash
+mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Pci
+```
+
+To build without running the tests:
+
+```bash
+mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Pci -DskipTests
+```
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `ikasaneip/spec` | Public API interfaces (flows, components, services) |
+| `ikasaneip/flow`, `module`, `builder`, `component-factory` | Core runtime and the fluent builder API |
+| `ikasaneip/component` | Ready-made components, including endpoints (JMS, FTP/SFTP, Kafka, Pulsar, Mongo, S3 and others) |
+| `ikasaneip/hospital`, `replay`, `wiretap`, `exclusion`, `error-reporting`, `recovery-manager`, ... | Operational services bound to flows |
+| `ikasaneip/platform` | Standalone Spring Boot runtime and persistence setup |
+| `ikasaneip/ootb` | Out-of-the-box modules, including the scheduler agent |
+| `ikasaneip/developer` | Developer guides, Maven archetypes and IDE settings |
+| `ikasaneip/sample` | Sample integration modules |
+| `ikasaneip/visualisation` | Documentation for the Dashboard and Enterprise Scheduler |
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## Documentation
 
 - Introduction
     - [A Quick Overview](./QuickOverview.md)
@@ -13,11 +57,12 @@
     - [Monitoring Service](ikasaneip/monitor/Readme.md)
     
 - Developer
-    - [Developer Pre-Requisiites](ikasaneip/developer/docs/DeveloperPreRequisites.md) 
+    - [Developer Pre-Requisites](ikasaneip/developer/docs/DeveloperPreRequisites.md) 
     - [Developer Guide](ikasaneip/developer/docs/DeveloperGuide.md) 
     - [Component Guide](ikasaneip/component/Readme.md)
     - [Dashboard Guide](ikasaneip/visualisation/dashboard/README.md)
-    - [Upgrade Path](./UpgradePath.md) - steps required to upgrade from the previous Ikasan version
+    - [Dashboard and Enterprise Scheduler Guides](ikasaneip/visualisation/readme.md)
+    - [Upgrade Path](./UpgradePath.md) - steps required to upgrade between Ikasan versions (currently 3.2 to 3.3 only)
     
  - Samples overview
     - [spring-boot-builder-pattern](ikasaneip/sample/spring-boot/builder-pattern/README.md)
@@ -25,29 +70,7 @@
     - [spring-boot-jms](ikasaneip/sample/spring-boot/jms/README.md)
     - [spring-boot-ftp-jms](ikasaneip/sample/spring-boot/ftp-jms/README.md)
     - [spring-boot-sftp-jms](ikasaneip/sample/spring-boot/sftp-jms/README.md)
----------------------
-
-
-Contributor Best Practices
---------------------------
-1. Ensure logging output from performing ```mvn clean install``` is kept to an absolute minimum, 
-   as we have a 4MB limit on log output on our ci builds. 
-2. Ensure the max log level is INFO for all code
-3. Likewise ```hibernate.show_sql``` should always be ```false``` 
-2. If adding a new component do add a README.md page to explain its configuration and use
-3. For each new component ensure this is demonstrated in a sample module / flow. 
-   
-Using Eclipse
--------------
-1. Install the latest version of eclipse
-2. Launch eclipse and install the m2e plugin, make sure it uses your repo configs 
-   (get it from: http://www.eclipse.org/m2e/download/ or install "Maven Integration for Eclipse" from the Eclipse Marketplace)
-3. In eclipse preferences Java->Code Style, import the cleanup, templates, and
-   formatter configs in [ikasaneip/ikasan-developer/eclipse](https://github.com/ikasanEIP/ikasan/tree/master/ikasaneip/developer/eclipse) in the ikasanEIP repository.
-4. In eclipse preferences Java->Code Style->Code Templates enable the "Automatically add comments"
-   checkbox to ensure the standard copyright notice gets added at the top of classes. 
-5. Also in code template under Comments -> Types ensure you add your name to the @author tag   
-6. In eclipse preferences Java->Editor->Save Actions enable "Additional Actions"
-7. Use import on the root pom.xml which will pull in all modules
-8. Wait (m2e takes awhile on initial import)
-
+    - [spring-boot-bigqueue](ikasaneip/sample/spring-boot/bigqueue/README.md)
+    - [spring-boot-kafka-reactive-jms](ikasaneip/sample/spring-boot/kafka-reactive-jms/README.md)
+    - [spring-boot-pulsar](ikasaneip/sample/spring-boot/pulsar/README.md)
+    - [spring-boot-scheduled](ikasaneip/sample/spring-boot/scheduled/README.md)

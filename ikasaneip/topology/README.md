@@ -11,7 +11,7 @@ module to describe itself. The module will have the ability to describe the foll
 - Each flow will describe all the components within it along with the routes and transitions between all the components.
 
 A contract has been defined in order to support both the serialisation and de-serialisation of a module 
-called [ModuleMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/ModuleMetaDataProvider.java).
+called [ModuleMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/model/ModuleMetaDataProvider.java).
 
 ````java
 public interface ModuleMetaDataProvider<T>
@@ -660,7 +660,7 @@ The JSON below is an example of the meta data for a module:
 ````
 
 A contract has been defined in order to support both the serialisation and de-serialisation of a flow 
-called [FlowMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/FlowMetaDataProvider.java).
+called [FlowMetaDataProvider](../spec/metadata/src/main/java/org/ikasan/spec/metadata/model/FlowMetaDataProvider.java).
 
 ````java
 public interface FlowMetaDataProvider<T>

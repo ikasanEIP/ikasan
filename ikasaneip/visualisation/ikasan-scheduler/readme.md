@@ -25,11 +25,11 @@
     - [Job Plan Instance Visualisation Tab](./dashboard/job-plan-instances/job-plan-instance-visualisation-tab.md)
     - [Job Plan Instance Job Instances Tab](./dashboard/job-plan-instances/job-plan-instance-job-instances-tab.md)
     - [Job Plan Instance Audit Tab](./dashboard/job-plan-instances/job-plan-instance-audit-tab.md)
-- [Ikasan Enterprise Scheduler Rest Services](./rest/scheduler-rest-services.md)
+- Ikasan Enterprise Scheduler Rest Services
   - [Ikasan Enterprise Scheduler Dashboard Rest Services](./rest/scheduler-dashboard-rest-services.md) 
     - [BigQueue Dashboard Services](./rest/big-queue-services-dashboard.md)
     - [Job Plan and Job Instance Status Services](./rest/job-plan-instance-status.md)
-    - [Job Plan Provision Services](./rest/scheduler-provision-service.md)
+    - [Job Plan Provision Services](./rest/job-plan-provision-service.md)
     - [Job Plan Export Services](./rest/job-plan-export-service.md)
     - [Job Plan Instance Services](./rest/job-plan-instance-status.md)
     - [Scheduled Process Event Services](./rest/scheduled-process-event-service.md)
@@ -38,7 +38,7 @@
     - [Job Plan Instance Services](./rest/agent-job-plan-instance-service.md)
     - [Scheduler Dry Run Services](./rest/scheduler-dry-run-service.md)
     - [Job Provision Services](./rest/agent-job-provision-service.md)
-    - [Quartz Scheduler Services](./rest/quartz-scheduler-service.md)
+    - Quartz Scheduler Services
     - [Scheduler Job Initiation Services](./rest/scheduler-job-initiation-service.md)
 - [Notifications](./notification/email-notification.md)
 - [Security](../dashboard/security.md) 

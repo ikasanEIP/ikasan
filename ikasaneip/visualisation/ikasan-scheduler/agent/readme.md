@@ -231,7 +231,7 @@ triggers that contain a correlating identifier that represents the job plan inst
 ##### Context Instance Active Filter
 An instance of a [Filter](../../../component/filter/Readme.md) that checks that there is a corresponding 
 job plan instance that is active for the correlation identifier. 
-See [ContextInstanceFilter](../../../ootb/module/scheduler-agent/jar/src/main/java/org/ikasan/ootb/scheduler/agent/module/component/filter/ContextInstanceFilter.java)
+See [ScheduledContextEventContextInstancesActiveFilter](../../../ootb/module/scheduler-agent/jar/src/main/java/org/ikasan/ootb/scheduler/agent/module/component/filter/ScheduledContextEventContextInstancesActiveFilter.java)
 for details of the implementation.
 
 ##### JobExecution to ScheduledProcessEvent Converter
