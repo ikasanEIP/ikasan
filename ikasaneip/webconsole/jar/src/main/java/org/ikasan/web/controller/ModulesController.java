@@ -316,7 +316,7 @@ public class ModulesController
      * @return "modules/viewFlowElement"
      * @throws Exception - Exception if we fail to delete the trigger
      */
-    @RequestMapping("deleteTrigger.htm")
+    @RequestMapping(value = "deleteTrigger.htm", method = RequestMethod.POST)
     public String deleteTrigger(@RequestParam(MODULE_NAME_PARAMETER_NAME) String moduleName,
             @RequestParam(FLOW_NAME_PARAMETER_NAME) String flowName,
             @RequestParam(FLOW_ELEMENT_NAME_PARAMETER_NAME) String flowElementName,

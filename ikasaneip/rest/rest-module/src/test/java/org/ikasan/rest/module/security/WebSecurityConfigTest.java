@@ -1,0 +1,309 @@
+/*
+ * $Id$
+ * $URL$
+ *
+ * ====================================================================
+ * Ikasan Enterprise Integration Platform
+ *
+ * Distributed under the Modified BSD License.
+ * Copyright notice: The copyright for this software and a full listing
+ * of individual contributors are as shown in the packaged copyright.txt
+ * file.
+ *
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ *  - Redistributions of source code must retain the above copyright notice,
+ *    this list of conditions and the following disclaimer.
+ *
+ *  - Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ *  - Neither the name of the ORGANIZATION nor the names of its contributors may
+ *    be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+ * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ * ====================================================================
+ */
+package org.ikasan.rest.module.security;
+
+import org.ikasan.security.service.authentication.IkasanAuthentication;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.stereotype.Controller;
+import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.List;
+
+import static org.junit.Assert.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * Checks the module's security filter chain for the two kinds of client:
+ * machine clients using HTTP Basic, and browsers using the login session.
+ */
+@RunWith(SpringJUnit4ClassRunner.class)
+@SpringBootTest(classes = { WebSecurityConfig.class, WebSecurityConfigTest.TestConfig.class })
+public class WebSecurityConfigTest
+{
+    private static final String USER = "admin";
+    private static final String PASSWORD = "secret";
+    private static final String REST = "/rest/securityTest";
+    private static final String JSON = "{\"name\":\"value\"}";
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    @Before
+    public void setup()
+    {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
+    }
+
+    // ---- machine clients: HTTP Basic, no CSRF token ----
+
+    @Test
+    public void basic_get_is_allowed() throws Exception
+    {
+        mockMvc.perform(get(REST).with(httpBasic(USER, PASSWORD))).andExpect(status().isOk());
+    }
+
+    @Test
+    public void basic_state_changes_do_not_need_csrf_token() throws Exception
+    {
+        mockMvc.perform(post(REST).with(httpBasic(USER, PASSWORD))
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(post(REST).with(httpBasic(USER, PASSWORD))).andExpect(status().isOk());
+        mockMvc.perform(put(REST).with(httpBasic(USER, PASSWORD))
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(delete(REST).with(httpBasic(USER, PASSWORD))).andExpect(status().isOk());
+    }
+
+    @Test
+    public void basic_request_does_not_create_session() throws Exception
+    {
+        MvcResult result = mockMvc.perform(get(REST).with(httpBasic(USER, PASSWORD)))
+            .andExpect(status().isOk()).andReturn();
+        assertNull(result.getRequest().getSession(false));
+    }
+
+    @Test
+    public void basic_wrong_password_is_challenged() throws Exception
+    {
+        mockMvc.perform(get(REST).with(httpBasic(USER, "wrong")))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE));
+    }
+
+    @Test
+    public void rest_post_with_form_content_type_is_rejected() throws Exception
+    {
+        // what a cross-site HTML form could send, with Basic credentials cached by the browser
+        for (MediaType formType : List.of(MediaType.APPLICATION_FORM_URLENCODED, MediaType.MULTIPART_FORM_DATA, MediaType.TEXT_PLAIN))
+        {
+            mockMvc.perform(post(REST).with(httpBasic(USER, PASSWORD)).contentType(formType).content("a=b"))
+                .andExpect(status().isUnsupportedMediaType());
+        }
+    }
+
+    // ---- browsers: login session ----
+
+    @Test
+    public void login_without_csrf_token_is_refused() throws Exception
+    {
+        mockMvc.perform(post("/j_spring_security_check").param("j_username", USER).param("j_password", PASSWORD))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void login_does_not_keep_password_in_session() throws Exception
+    {
+        MockHttpSession session = login();
+        SecurityContext context = (SecurityContext) session
+            .getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertTrue(context.getAuthentication() instanceof IkasanAuthentication);
+        assertEquals(USER, context.getAuthentication().getName());
+        assertNull(context.getAuthentication().getCredentials());
+    }
+
+    @Test
+    public void session_get_is_allowed() throws Exception
+    {
+        mockMvc.perform(get(REST).session(login())).andExpect(status().isOk());
+    }
+
+    @Test
+    public void session_state_changes_need_csrf_token() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post(REST).session(session).contentType(MediaType.APPLICATION_JSON).content(JSON))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(put(REST).session(session).contentType(MediaType.APPLICATION_JSON).content(JSON))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(delete(REST).session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void session_state_changes_with_csrf_header_are_allowed() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post(REST).session(session).with(csrf().asHeader())
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(put(REST).session(session).with(csrf().asHeader())
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(delete(REST).session(session).with(csrf().asHeader())).andExpect(status().isOk());
+    }
+
+    @Test
+    public void console_post_needs_csrf_token() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post("/modules/securityTest.htm").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/modules/securityTest.htm").session(session).with(csrf())).andExpect(status().isOk());
+    }
+
+    @Test
+    public void anonymous_console_request_to_rest_is_not_challenged() throws Exception
+    {
+        // no WWW-Authenticate header, so the browser does not show a Basic prompt and cache what is typed
+        mockMvc.perform(get(REST).header("X-Requested-With", "XMLHttpRequest"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
+    }
+
+    @Test
+    public void anonymous_machine_request_to_rest_is_challenged() throws Exception
+    {
+        mockMvc.perform(get(REST))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE));
+    }
+
+    @Test
+    public void anonymous_browser_page_request_is_sent_to_login() throws Exception
+    {
+        mockMvc.perform(get("/home.htm").accept(MediaType.TEXT_HTML))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login.jsp"));
+    }
+
+    private MockHttpSession login() throws Exception
+    {
+        MvcResult result = mockMvc.perform(post("/j_spring_security_check")
+                .param("j_username", USER).param("j_password", PASSWORD).with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/home.htm"))
+            .andReturn();
+        return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
+    @TestConfiguration
+    static class TestConfig
+    {
+        /** Authenticates like the module's provider: returns an IkasanAuthentication that holds the password. */
+        @Bean
+        public AuthenticationProvider testAuthenticationProvider()
+        {
+            return new AuthenticationProvider()
+            {
+                @Override
+                public Authentication authenticate(Authentication authentication)
+                {
+                    if (!USER.equals(authentication.getName()) || !PASSWORD.equals(authentication.getCredentials()))
+                    {
+                        throw new BadCredentialsException("bad credentials");
+                    }
+                    return new IkasanAuthentication(true, () -> USER, List.of(new SimpleGrantedAuthority("ALL")),
+                        (String) authentication.getCredentials(), 0L);
+                }
+
+                @Override
+                public boolean supports(Class<?> authentication)
+                {
+                    return UsernamePasswordAuthenticationToken.class.isAssignableFrom(authentication);
+                }
+            };
+        }
+
+        @Bean
+        public TestRestController testRestController()
+        {
+            return new TestRestController();
+        }
+
+        @Bean
+        public TestConsoleController testConsoleController()
+        {
+            return new TestConsoleController();
+        }
+    }
+
+    @RestController
+    @RequestMapping(REST)
+    static class TestRestController
+    {
+        @GetMapping
+        @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+        public String get() { return "ok"; }
+
+        @PostMapping
+        @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+        public String post() { return "ok"; }
+
+        @PutMapping
+        @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+        public String put() { return "ok"; }
+
+        @DeleteMapping
+        @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+        public String delete() { return "ok"; }
+    }
+
+    @Controller
+    static class TestConsoleController
+    {
+        @PostMapping("/modules/securityTest.htm")
+        @ResponseBody
+        public String post() { return "ok"; }
+    }
+}
