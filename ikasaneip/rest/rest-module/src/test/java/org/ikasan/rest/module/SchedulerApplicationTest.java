@@ -607,4 +607,61 @@ public class SchedulerApplicationTest
 
         assertEquals(200, result.getResponse().getStatus());
     }
+
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_list_triggers() throws Exception
+    {
+        Mockito.when(platformScheduler.isShutdown()).thenReturn(false);
+        Mockito.when(platformScheduler.getTriggerGroupNames()).thenReturn(new ArrayList<>());
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/scheduler/")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_put_scheduler_in_standby() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.post("/rest/scheduler/standby"));
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.post("/rest/scheduler/resume"));
+        Mockito.verifyNoInteractions(platformScheduler);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_put_scheduler_in_standby_and_resume() throws Exception
+    {
+        Mockito.when(platformScheduler.isInStandbyMode()).thenReturn(false);
+        assertEquals(200, mockMvc.perform(MockMvcRequestBuilders.post("/rest/scheduler/standby")).andReturn().getResponse().getStatus());
+        Mockito.verify(platformScheduler).standby();
+
+        Mockito.when(platformScheduler.isInStandbyMode()).thenReturn(true);
+        assertEquals(200, mockMvc.perform(MockMvcRequestBuilders.post("/rest/scheduler/resume")).andReturn().getResponse().getStatus());
+        Mockito.verify(platformScheduler).start();
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_trigger_job_now() throws Exception
+    {
+        Mockito.when(platformScheduler.isShutdown()).thenReturn(false);
+        Mockito.when(moduleContainer.getModule("test-module")).thenReturn(null);
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/scheduler/test-module/test-flow/correlation-id")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        // the request reaches the endpoint, which then reports the missing module
+        assertEquals(400, result.getResponse().getStatus());
+        Mockito.verify(moduleContainer).getModule("test-module");
+    }
+
+    @Test
+    @WithMockUser(authorities = "UnknownAuthority")
+    public void user_without_console_authority_cannot_trigger_job_now() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc,
+            MockMvcRequestBuilders.get("/rest/scheduler/test-module/test-flow/correlation-id"));
+        Mockito.verifyNoInteractions(platformScheduler, moduleContainer);
+    }
 }

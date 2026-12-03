@@ -71,7 +71,7 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
  *     <li>{@link RestCrossSiteRequestFilter} rejects REST POSTs that could come from a
  *     cross-site HTML form using credentials the browser has cached.</li>
  * </ul>
- * Access to {@code /rest/**} is decided per endpoint with {@code @PreAuthorize}.
+ * Access to {@code /rest/**} is decided per endpoint with {@link IkasanRead}, {@link IkasanWrite} and {@link IkasanAdmin}.
  */
 @Configuration
 @EnableWebSecurity

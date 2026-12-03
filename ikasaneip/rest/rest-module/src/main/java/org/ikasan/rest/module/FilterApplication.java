@@ -10,7 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
+import org.ikasan.rest.module.security.IkasanRead;
 import org.springframework.web.bind.annotation.*;
 
 import java.text.ParseException;
@@ -43,7 +44,7 @@ public class FilterApplication
         value = "/search",
         produces = { MediaType.APPLICATION_JSON_VALUE }
     )
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get(
         @RequestParam(value = "pageNumber", defaultValue = "0") int pageNumber,
         @RequestParam(value = "pageSize", defaultValue = "20") int pageSize,
@@ -79,7 +80,7 @@ public class FilterApplication
         value = "/",
         produces = { MediaType.APPLICATION_JSON_VALUE }
     )
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get(
         @RequestParam(value = "criteria") Integer criteria,
         @RequestParam(value = "clientId") String clientId
@@ -100,7 +101,7 @@ public class FilterApplication
         method = RequestMethod.DELETE,
         value = "/"
     )
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity delete(
         @RequestParam(value = "criteria") Integer criteria,
         @RequestParam(value = "clientId") String clientId
@@ -121,7 +122,7 @@ public class FilterApplication
         value = "/",
         consumes = { MediaType.APPLICATION_JSON_VALUE }
     )
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity create(
         @RequestBody DefaultFilterEntry filterEntry
     )

@@ -47,7 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -77,7 +77,7 @@ public class LogFileStreamApplication {
      * @return a Server-Sent Events (SSE) emitter for streaming the log file
      */
     @RequestMapping(method = RequestMethod.GET, produces = {MediaType.TEXT_EVENT_STREAM_VALUE})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public SseEmitter streamLogFile(@RequestParam("fullFilePath") String fullFilePath) {
         try {
             return monitoringFileServiceExecutor.addMonitoringFileService(fullFilePath);

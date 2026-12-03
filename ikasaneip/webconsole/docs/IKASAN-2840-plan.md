@@ -113,6 +113,10 @@ Each phase is one commit. Phases 1 to 4 change no UI. Old and new consoles run s
 - Add the read/write/admin annotations and apply them to the endpoints the console uses.
 - Extend the existing `*ApplicationTest` classes with an allowed and a refused case per level.
 - Done when: `WebServiceAdmin` and `ALL` still reach everything, and `ReadBlueConsole` can read but not change.
+- Done: `@IkasanRead` (28 endpoints), `@IkasanWrite` (12 mappings on 11 methods), `@IkasanAdmin` (16) in
+  `org.ikasan.rest.module.security`. `RestEndpointLevelsTest` pins the list. Error, exclusion, filter, file filter and
+  module version searches are read; replay and resubmission are write. The `GET` scheduler trigger-now endpoint is read by
+  decision: it changes state but is a `GET`, so a CSRF token does not protect it.
 
 ### Phase 4: Fill the REST gaps
 - `GET /rest/user/current`: name and authorities of the logged-in user. Never returns the password.
