@@ -1,0 +1,183 @@
+# IKASAN-2840: Replace the JSP web console with a REST-only console
+
+Status: **approved, in progress**. Branch `IKASAN-2840-webconsole-rest-migration`, cut from `origin/5.1.x`.
+Decisions D1–D5 were accepted as recommended. User management is dropped from the new console (see below).
+
+## Goal
+
+Remove JSP, Spring Web Flow, JSTL, Jasper and the bundled jQuery / jQuery UI from Ikasan, because they carry CVEs
+that cannot be patched. The replacement console is a browser client of the module's existing `/rest/**` API
+(option A). The REST API becomes the only way into module data and control. The JSP-specific controllers are
+decommissioned.
+
+## Fixed decisions
+
+| | Decision |
+|---|---|
+| Architecture | Option A: pages are rendered by the server as a shell only. All data and actions go through `/rest/**` from the browser. |
+| Credentials | Nothing is stored. The console uses the form-login session (cookie only). HTTP Basic stays for machine clients such as the Dashboard. |
+| JavaScript | No third-party JavaScript libraries. Plain ES modules served from `'self'`, so the current CSP `script-src 'self'` stays. Native `<input type="date">` and `<dialog>` replace jQuery UI. |
+| REST compatibility | The Dashboard keeps working: existing REST paths, payloads and the `WebServiceAdmin` role keep their meaning. REST changes are additive. |
+| Commits | One commit per phase, prefixed `IKASAN-2840`. Each phase leaves the build green and the module runnable. |
+
+## What is being replaced (inventory on 5.1.x)
+
+| Item | Where | Count |
+|---|---|---|
+| JSP pages | `webconsole/boot-war/src/main/resources/META-INF/resources/**` | 41 (8 unreferenced: admin `errors/*`, `exclusions/*`) |
+| Web Flow definitions | `WEB-INF/configuration/*.xml`, `WEB-INF/triggers/trigger.xml` | 4 |
+| Bundled JS/CSS | `js/jquery-1.4.2.min.js`, `js/jquery-ui-1.7.2.custom.min.js`, `js/ikasan.js`, `css/jquery/redmond/*` | 3 JS, 1 theme |
+| JSP controllers | `webconsole/jar/.../controller/*` | 7 controllers, 36 mappings (`*.htm`) |
+| Web Flow support | `TriggerDetailsService`, `ConfigurationManagementService`, `command/*`, `converter/*`, `SpringConversionService` | |
+| Unused security classes | `web/security/*` (voter, after-invocation providers) | 4 |
+| Dependencies | `spring-webflow`, `spring-js`, `spring-js-resources`, `spring-binding`, `spring-security-taglibs`, `jakarta.servlet.jsp.jstl(-api)`, `tomcat-embed-jasper`, `thymeleaf-spring5` (unused, wrong Spring line) | root pom, `ikasan-eip-standalone`, `ikasan-eip-standalone-bom`, webconsole poms |
+
+The webconsole jar also carries infrastructure that the REST API and every module need, so it cannot simply be
+deleted:
+- `WebSecurityConfig`: the module's only security filter chain (form login, Basic, CSRF, CSP).
+- `IkasanWebAutoConfiguration`: `userService`, `dashboardUserService`, `securityService`, the security DAOs,
+  `passwordEncoder`, `ikasanAuthenticationProvider` and the security `entityManagerFactory`.
+- `security-service-boot-conf.xml`: transaction advice for core services (hospital, wiretap, error reporting, triggers, startup control).
+- Both configuration classes are imported by `builder/jar` `IkasanBaseAutoConfiguration`, so every integration module gets them.
+
+## Console feature to REST mapping
+
+| Console feature (today) | REST endpoint | Gap |
+|---|---|---|
+| Module and flow view, flow start/stop/pause/resume | `GET /rest/metadata/module/{m}`, `GET/PUT /rest/moduleControl/...` | none |
+| Flow startup type and comment | `GET/PUT /rest/moduleControl/startupMode` | none |
+| Module, flow, component and invoker configuration (view, edit, delete) | `GET/PUT/DELETE /rest/configuration/...` | check that `PUT` creates a configuration that does not exist yet (`createConfiguration.jsp` case) |
+| Wiretap triggers (create via Web Flow, delete) | `PUT /rest/wiretap/trigger`, `DELETE /rest/wiretap/trigger/{id}`, `GET /rest/wiretap/triggers` | none |
+| Wiretap event search, paging, event detail, pretty payload | `GET /rest/wiretap/` (paging and filters) | check single-event lookup; pretty-printing moves to the browser |
+| Wiretap housekeeping | | **missing** |
+| System event search | `GET /rest/systemEvent/` | none |
+| System event housekeeping | | **missing** |
+| Scheduler view, standby, resume | `GET /rest/scheduler/`, `POST /rest/scheduler/standby`, `/resume` | none |
+| Users: list, view, create, delete, enable/disable, change password, grant/revoke authority | | **decommissioned**: no page in the new console and no new REST endpoint |
+| Who am I (name, authorities, to show or hide actions) | | **missing** |
+
+Removing the user pages does not remove the user store. Login still uses `UserService`, `SecurityService` and the
+security tables, so those beans stay.
+
+## Security model
+
+Today all 55 REST rules are `hasAnyAuthority('ALL','WebServiceAdmin')`. Console users hold `ReadBlueConsole` or
+`WriteBlueConsole`, so they would be refused. Today's URL rules also let a `ReadBlueConsole` user start and stop
+flows (`/modules/**`); the new levels close that (D2).
+
+| Level | Authorities | Covers |
+|---|---|---|
+| read | `ALL`, `WebServiceAdmin`, `ReadBlueConsole`, `WriteBlueConsole` | every `GET` used by the console |
+| write | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow control, startup mode, configuration, triggers, scheduler, housekeeping |
+| admin | `ALL`, `WebServiceAdmin` | every endpoint the console does not use: replay, resubmission, in-doubt transactions, logs, filters, persistence (their current rule) |
+
+The levels become annotations (for example `@IkasanRead`, `@IkasanWrite`, `@IkasanAdmin`) so that the rules live in one place.
+
+Filter chain target:
+- One chain still serves `/rest/**`. It accepts a session (console) or HTTP Basic (machine clients).
+- The console never triggers a Basic prompt: `/rest/**` answers `401` without `WWW-Authenticate` when the request is
+  from the console (`X-Requested-With` header). This stops browsers caching Basic credentials and sending them cross-site.
+- CSRF is enforced on `/rest/**` for session-authenticated state changes (token from `CookieCsrfTokenRepository`, sent
+  as a header by the console). Requests that carry `Authorization: Basic` are exempt, as today.
+- State-changing REST calls require `Content-Type: application/json` or the custom header, so a plain cross-site HTML form cannot reach them.
+- Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when served over HTTPS (property), with session fixation protection and an idle timeout.
+- `IkasanAuthentication` implements `CredentialsContainer`, so the password is erased after login and never sits in the session.
+- `/modules/**` and `/j_spring_security_check` leave the CSRF ignore list. `ikasan.additional.unsecured.endpoint` keeps working.
+
+## Phases
+
+Each phase is one commit. Phases 1 to 4 change no UI. Old and new consoles run side by side in phases 5 and 6.
+
+### Phase 1: Move shared infrastructure out of the webconsole jar (refactor only)
+- Move `WebSecurityConfig`, the security beans from `IkasanWebAutoConfiguration` and `security-service-boot-conf.xml`
+  into their new home (see D4), and keep class names where possible.
+- `IkasanWebAutoConfiguration` keeps only the JSP view resolvers and controllers.
+- Update the imports in `IkasanBaseAutoConfiguration`.
+- Done when: the full CI build passes, and a sample module starts with the old console and REST behaving as before.
+
+### Phase 2: Security hardening
+- `IkasanAuthentication` implements `CredentialsContainer`, with a unit test.
+- Filter chain as in the target: CSRF for session-authenticated `/rest/**`, no Basic challenge for console requests,
+  cookie settings, content-type rule. Remove `/modules/**` from the CSRF ignore list and turn `deleteTrigger.htm` from GET into POST, so the old console keeps working.
+- Security tests (MockMvc, Spring Security test) for every combination: Basic with and without CSRF, session with and
+  without CSRF, a cross-site form post, an anonymous request.
+- Done when: those tests pass and the Dashboard-style Basic calls are unchanged.
+
+### Phase 3: REST authorisation levels
+- Add the read/write/admin annotations and apply them to the endpoints the console uses.
+- Extend the existing `*ApplicationTest` classes with an allowed and a refused case per level.
+- Done when: `WebServiceAdmin` and `ALL` still reach everything, and `ReadBlueConsole` can read but not change.
+
+### Phase 4: Fill the REST gaps
+- `GET /rest/user/current`: name and authorities of the logged-in user. Never returns the password.
+- `POST /rest/wiretap/housekeeping` and `POST /rest/systemEvent/housekeeping`.
+- Fix the gaps found when checking configuration create and the single wiretap event lookup.
+- Update `rest/rest-module/readme.md` with the new endpoints.
+- Done when: every row of the feature mapping table has an endpoint with tests.
+
+### Phase 5: New console shell
+- Add the template engine (see D1) and a new console under a new path (see D3), next to the old one.
+- Login and logout pages, page layout, navigation filtered by `/rest/user/current`, the stylesheet.
+- `api.js`: a `fetch` wrapper that sends the CSRF header and `X-Requested-With`, sends the user to login on `401`, and shows errors.
+- No inline scripts or styles, so the CSP can be tightened to `default-src 'self'`.
+- Front-end test harness (see "Front-end tests" below) with the first tests: login, logout, wrong password, navigation per role.
+- Done when: a user can log in to the new console, see the navigation for their role, and log out, and the
+  front-end tests for that pass.
+
+### Phase 6: Migrate the pages
+One commit per area, in this order. Each area adds its front-end tests and is compared in a browser against the old page:
+1. Modules, flows and flow elements: state, start/stop/pause/resume, startup type, configuration, wiretap triggers.
+2. Wiretap event search, results, event detail with payload, housekeeping.
+3. System events (with housekeeping) and scheduler.
+
+Done when: every row of the feature mapping table, except the decommissioned user pages, works in the new console
+for each role, and is covered by front-end tests.
+
+### Front-end tests
+- **Tool:** Playwright for Java, run from JUnit, driving headless Chromium. It keeps the build Maven-only: no Node.js toolchain.
+- **What runs:** a small Spring Boot test application with an in-memory H2 database, a test flow and seeded users
+  for each role (`ALL`, `WriteBlueConsole`, `ReadBlueConsole`, no console role).
+- **What is covered:**
+  - each page and action, per role (an action hidden or refused for a read-only user);
+  - CSRF: a state change without the token is refused;
+  - no Basic prompt: an unauthenticated console call gets `401` without `WWW-Authenticate`;
+  - no console errors and no CSP violations on any page.
+- **Where:** a test-only module under `webconsole/`, in a Maven profile (`webconsole-ui-tests`), because Playwright downloads
+  its browser on first run. Phase 5 checks whether CI can run it and, if so, adds it to `.travis.yml`.
+
+### Phase 7: Decommission the JSP console
+- Delete the JSPs, Web Flow definitions, the 7 controllers, `command/*`, `converter/*`, the Web Flow services,
+  `web/security/*`, `jquery-*`, `ikasan.js` and the jQuery UI theme.
+- Remove `spring-webflow`, `spring-js`, `spring-js-resources`, `spring-binding`, `spring-security-taglibs`, JSTL, Jasper and
+  `thymeleaf-spring5` from the webconsole poms, `ikasan-eip-standalone`, `ikasan-eip-standalone-bom` and the root pom.
+- Redirect the old entry URLs (`/`, `/home.htm`, `/login.jsp`) to the new console. Other `.htm` URLs return 404.
+- Done when: `mvn dependency:tree` for a sample module shows none of the removed artifacts, no `*.jsp` or jQuery file is
+  left in the repository, the full CI build and the archetype build pass, and a dependency scan shows the CVEs gone.
+
+### Phase 8: Documentation and upgrade notes
+- Replace `webconsole/docs/IkasanManagementConsoleGuide.doc` with a Markdown guide.
+- Upgrade note: removed URLs, removed dependencies, new REST endpoints, the role levels, the moved configuration classes,
+  CSRF now required for session calls.
+- Upgrade note: user management pages are gone from the module console.
+- Update `MODULES.md`, `ARCHITECTURE.md` and `AGENTS.md`.
+- `AGENTS.md`: note that `.settings.xml` only works on Travis (its `localRepository` is `/home/travis/.m2/repository`);
+  local builds use the developer's own `~/.m2/settings.xml` and JDK 25 (`JAVA_HOME=$(/usr/libexec/java_home -v 25)` on macOS).
+
+## Decisions (accepted)
+
+| | Decision |
+|---|---|
+| D1 | Thymeleaf with `thymeleaf-spring6`, used only for layout, login and the CSRF meta tag. Phase 5 first checks it runs on Spring 7 / Boot 4; if not, static HTML. |
+| D2 | The read/write/admin levels above. `ReadBlueConsole` loses flow start/stop. |
+| D3 | The new console lives at `/console/`, next to the old one until phase 7. |
+| D4 | The shared security and transaction configuration moves to `rest/rest-module`. |
+| D5 | The artifact IDs `ikasan-webconsole-jar` and `ikasan-webconsole-boot-war` stay. |
+| D6 | No user management in the new console. |
+
+## Risks
+
+- **No tests for the current console.** Mitigation: the per-area browser comparison in phase 6, and security tests in phase 2 before any UI change.
+- **Security regressions** in the merged filter chain. Mitigation: the phase 2 test matrix runs in CI.
+- **Downstream modules** that use `.htm` URLs, extend the JSPs or import `org.ikasan.web.*` classes. Mitigation: upgrade notes; check the samples and archetypes in phase 7.
+- **Thymeleaf on Spring 7.** Only `thymeleaf-spring5` is in the local repository today. Mitigation: check in phase 5; D1 has a fallback.
+- **Dashboard compatibility.** Mitigation: REST changes are additive, and Basic calls are covered by the phase 2 and 3 tests.
