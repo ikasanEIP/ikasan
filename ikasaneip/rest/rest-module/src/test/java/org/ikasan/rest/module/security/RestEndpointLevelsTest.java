@@ -92,7 +92,9 @@ public class RestEndpointLevelsTest
         "GET /rest/scheduler/",
         "GET /rest/scheduler/{moduleName}/{flowName}/{correlationId}",
         "GET /rest/systemEvent/",
+        "GET /rest/user/current",
         "GET /rest/wiretap/",
+        "GET /rest/wiretap/event/{identifier}",
         "GET /rest/wiretap/triggers"));
 
     private static final Set<String> WRITE = new TreeSet<>(List.of(

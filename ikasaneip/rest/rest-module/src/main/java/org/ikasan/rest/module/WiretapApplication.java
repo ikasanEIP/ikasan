@@ -258,4 +258,27 @@ public class WiretapApplication
 
     }
 
+
+    /**
+     * Returns one wiretap event, including its payload, as shown on the console's event page.
+     * Events stored by other modules sharing the database are not returned.
+     *
+     * @param identifier the wiretap event identifier, as returned in the search results
+     * @return the event, or 404 if there is no such event in this module
+     */
+    @RequestMapping(method = RequestMethod.GET,
+                    value = "/event/{identifier}")
+    @IkasanRead
+    public ResponseEntity getEvent(@PathVariable("identifier") Long identifier)
+    {
+        WiretapEvent wiretapEvent = wiretapService.getWiretapEvent(identifier);
+        String moduleName = moduleService.getModules().get(0).getName();
+        if (wiretapEvent == null || !moduleName.equals(wiretapEvent.getModuleName()))
+        {
+            return new ResponseEntity(new ErrorDto("Wiretap event [" + identifier + "] was not found."),
+                HttpStatus.NOT_FOUND);
+        }
+        return new ResponseEntity(wiretapEvent, HttpStatus.OK);
+    }
+
 }
