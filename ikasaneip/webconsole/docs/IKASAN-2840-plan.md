@@ -46,15 +46,15 @@ deleted:
 |---|---|---|
 | Module and flow view, flow start/stop/pause/resume | `GET /rest/metadata/module/{m}`, `GET/PUT /rest/moduleControl/...` | none |
 | Flow startup type and comment | `GET/PUT /rest/moduleControl/startupMode` | none |
-| Module, flow, component and invoker configuration (view, edit, delete) | `GET/PUT/DELETE /rest/configuration/...` | check that `PUT` creates a configuration that does not exist yet (`createConfiguration.jsp` case) |
+| Module, flow, component and invoker configuration (view, edit, delete) | `GET/PUT/DELETE /rest/configuration/...` | none: `GET` returns the default configuration when none is stored and `PUT` stores it (`createConfiguration.jsp` case) |
 | Wiretap triggers (create via Web Flow, delete) | `PUT /rest/wiretap/trigger`, `DELETE /rest/wiretap/trigger/{id}`, `GET /rest/wiretap/triggers` | none |
-| Wiretap event search, paging, event detail, pretty payload | `GET /rest/wiretap/` (paging and filters) | check single-event lookup; pretty-printing moves to the browser |
-| Wiretap housekeeping | | **missing** |
+| Wiretap event search, paging, event detail, pretty payload | `GET /rest/wiretap/` (paging and filters), `GET /rest/wiretap/event/{identifier}` | added in phase 4; pretty-printing moves to the browser |
+| Wiretap housekeeping button | | **decommissioned**: not ported; the scheduled housekeeper still runs |
 | System event search | `GET /rest/systemEvent/` | none |
-| System event housekeeping | | **missing** |
+| System event housekeeping button | | **decommissioned**: not ported; the scheduled housekeeper still runs |
 | Scheduler view, standby, resume | `GET /rest/scheduler/`, `POST /rest/scheduler/standby`, `/resume` | none |
 | Users: list, view, create, delete, enable/disable, change password, grant/revoke authority | | **decommissioned**: no page in the new console and no new REST endpoint |
-| Who am I (name, authorities, to show or hide actions) | | **missing** |
+| Who am I (name, authorities, to show or hide actions) | `GET /rest/user/current` | added in phase 4 |
 
 Removing the user pages does not remove the user store. Login still uses `UserService`, `SecurityService` and the
 security tables, so those beans stay.
@@ -68,7 +68,7 @@ flows (`/modules/**`); the new levels close that (D2).
 | Level | Authorities | Covers |
 |---|---|---|
 | read | `ALL`, `WebServiceAdmin`, `ReadBlueConsole`, `WriteBlueConsole` | every `GET` used by the console |
-| write | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow control, startup mode, configuration, triggers, scheduler, housekeeping |
+| write | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow control, startup mode, configuration, triggers, scheduler, replay, resubmission |
 | admin | `ALL`, `WebServiceAdmin` | every endpoint the console does not use: replay, resubmission, in-doubt transactions, logs, filters, persistence (their current rule) |
 
 The levels become annotations (for example `@IkasanRead`, `@IkasanWrite`, `@IkasanAdmin`) so that the rules live in one place.
@@ -120,10 +120,13 @@ Each phase is one commit. Phases 1 to 4 change no UI. Old and new consoles run s
 
 ### Phase 4: Fill the REST gaps
 - `GET /rest/user/current`: name and authorities of the logged-in user. Never returns the password.
-- `POST /rest/wiretap/housekeeping` and `POST /rest/systemEvent/housekeeping`.
 - Fix the gaps found when checking configuration create and the single wiretap event lookup.
 - Update `rest/rest-module/readme.md` with the new endpoints.
 - Done when: every row of the feature mapping table has an endpoint with tests.
+- Done: `GET /rest/user/current` (`UserApplication`, read level) returns the name and sorted authorities only.
+  `GET /rest/wiretap/event/{identifier}` (read level) returns one event with its payload, or 404 when it does not exist
+  or belongs to another module; `HibernateWiretapDao.findById` no longer throws for an unknown identifier.
+  Configuration create needed no change: a test pins that `PUT` stores a configuration that was not stored before.
 
 ### Phase 5: New console shell
 - Add the template engine (see D1) and a new console under a new path (see D3), next to the old one.
@@ -137,10 +140,10 @@ Each phase is one commit. Phases 1 to 4 change no UI. Old and new consoles run s
 ### Phase 6: Migrate the pages
 One commit per area, in this order. Each area adds its front-end tests and is compared in a browser against the old page:
 1. Modules, flows and flow elements: state, start/stop/pause/resume, startup type, configuration, wiretap triggers.
-2. Wiretap event search, results, event detail with payload, housekeeping.
-3. System events (with housekeeping) and scheduler.
+2. Wiretap event search, results, event detail with payload.
+3. System events and scheduler.
 
-Done when: every row of the feature mapping table, except the decommissioned user pages, works in the new console
+Done when: every row of the feature mapping table, except the decommissioned user pages and housekeeping buttons, works in the new console
 for each role, and is covered by front-end tests.
 
 ### Front-end tests
@@ -168,7 +171,7 @@ for each role, and is covered by front-end tests.
 - Replace `webconsole/docs/IkasanManagementConsoleGuide.doc` with a Markdown guide.
 - Upgrade note: removed URLs, removed dependencies, new REST endpoints, the role levels, the moved configuration classes,
   CSRF now required for session calls.
-- Upgrade note: user management pages are gone from the module console.
+- Upgrade note: user management pages and the wiretap and system event housekeeping buttons are gone from the module console.
 - Update `MODULES.md`, `ARCHITECTURE.md` and `AGENTS.md`.
 - `AGENTS.md`: note that `.settings.xml` only works on Travis (its `localRepository` is `/home/travis/.m2/repository`);
   local builds use the developer's own `~/.m2/settings.xml` and JDK 25 (`JAVA_HOME=$(/usr/libexec/java_home -v 25)` on macOS).

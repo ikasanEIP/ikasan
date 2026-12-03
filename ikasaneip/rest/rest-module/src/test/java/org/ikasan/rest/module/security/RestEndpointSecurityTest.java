@@ -42,6 +42,7 @@ package org.ikasan.rest.module.security;
 
 import org.ikasan.rest.module.ModuleControlApplication;
 import org.ikasan.rest.module.SchedulerApplication;
+import org.ikasan.rest.module.UserApplication;
 import org.ikasan.security.service.authentication.CustomAuthenticationProvider;
 import org.ikasan.security.service.authentication.IkasanAuthentication;
 import org.ikasan.spec.dashboard.DashboardRestService;
@@ -56,6 +57,8 @@ import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 import org.quartz.Scheduler;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -93,7 +96,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @RunWith(SpringJUnit4ClassRunner.class)
 @SpringBootTest(classes = { WebSecurityConfig.class, SchedulerApplication.class, ModuleControlApplication.class,
-    RestEndpointSecurityTest.TestConfig.class })
+    UserApplication.class, RestEndpointSecurityTest.TestConfig.class })
 public class RestEndpointSecurityTest
 {
     private static final String USER = "admin";
@@ -188,6 +191,17 @@ public class RestEndpointSecurityTest
     {
         mockMvc.perform(post(STANDBY).session(login(WRITE_USER)).with(csrf().asHeader())).andExpect(status().isOk());
         Mockito.verify(platformScheduler).standby();
+    }
+
+    @Test
+    public void logged_in_user_can_see_own_name_and_authorities_but_not_password() throws Exception
+    {
+        MvcResult result = mockMvc.perform(get("/rest/user/current").session(login(READ_ONLY_USER)))
+            .andExpect(status().isOk())
+            .andReturn();
+        JSONAssert.assertEquals("{\"username\":\"" + READ_ONLY_USER + "\",\"authorities\":[\"ReadBlueConsole\"]}",
+            result.getResponse().getContentAsString(), JSONCompareMode.STRICT);
+        assertFalse(result.getResponse().getContentAsString().contains(PASSWORD));
     }
 
     @Test

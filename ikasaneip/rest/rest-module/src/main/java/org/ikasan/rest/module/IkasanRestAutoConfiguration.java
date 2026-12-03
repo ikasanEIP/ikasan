@@ -85,6 +85,11 @@ public class IkasanRestAutoConfiguration implements WebMvcConfigurer
     }
 
     @Bean
+    public UserApplication userApplication(){
+        return new UserApplication();
+    }
+
+    @Bean
     public WiretapApplication wiretapApplication(){
         return new WiretapApplication();
     }
