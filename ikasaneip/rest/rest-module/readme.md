@@ -7,6 +7,20 @@ Authorisation Header has a form of "Basic {TOKEN}". The {TOKEN} can be obtained 
 providing user credentials.
 
 
+## Authorisation levels
+Each endpoint requires one of three levels. `ALL` and `WebServiceAdmin`, the authority the Dashboard uses, reach every endpoint.
+
+| Level | Authorities | Endpoints |
+|---|---|---|
+| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap, errors, exclusions, filters, file filters and module version |
+| write (`@IkasanWrite`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow state and startup mode changes, configuration update and delete, wiretap trigger create and delete, scheduler standby and resume, replay, resubmission |
+| admin (`@IkasanAdmin`) | `ALL`, `WebServiceAdmin` | everything else: in-doubt transactions, log files, filter and file filter changes, persistence, error and exclusion housekeeping, module activation, context listeners |
+
+The full list is pinned by `RestEndpointLevelsTest`. A user without the required level gets `403`.
+
+A browser that is logged in to the module (session cookie, no `Authorization` header) can call the same endpoints.
+`POST`, `PUT` and `DELETE` requests from such a browser must send the CSRF token in the `X-CSRF-TOKEN` header.
+
 ## Module Control Service
 The set of REST endpoints which allows you to:
  - inquire runtime state of module flows

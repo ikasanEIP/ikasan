@@ -33,6 +33,7 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 
@@ -244,5 +245,36 @@ public class WiretapApplicationTest
     {
         TriggerDto dto = new TriggerDto("testModule", "testFlow", "component", "after", "wiretap", "100" );
         return mapper.writeValueAsString(dto);
+    }
+
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_get_triggers() throws Exception
+    {
+        Mockito.when(jobAwareFlowEventListener.getTriggers()).thenReturn(new ArrayList<>());
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/wiretap/triggers")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_delete_trigger() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.delete("/rest/wiretap/trigger/1202/user"));
+        Mockito.verifyNoInteractions(jobAwareFlowEventListener, systemEventService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_delete_trigger() throws Exception
+    {
+        Mockito.when(jobAwareFlowEventListener.getTrigger(1202l))
+            .thenReturn(new TriggerImpl("testModule", "testFlow", "after", "test"));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.delete("/rest/wiretap/trigger/1202/user")).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(jobAwareFlowEventListener).deleteDynamicTrigger(1202l);
     }
 }

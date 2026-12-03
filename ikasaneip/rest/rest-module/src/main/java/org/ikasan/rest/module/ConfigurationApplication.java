@@ -19,7 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanRead;
+import org.ikasan.rest.module.security.IkasanWrite;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -73,7 +74,7 @@ public class ConfigurationApplication
      */
     @RequestMapping(method = RequestMethod.GET,
                     value = "/flows")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getFlowsConfiguration()
     {
         Module<Flow> module = moduleService.getModules().get(0);
@@ -94,7 +95,7 @@ public class ConfigurationApplication
      */
     @RequestMapping(method = RequestMethod.GET,
         value = "/module")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getModuleConfiguration()
     {
         Module<Flow> module = moduleService.getModules().get(0);
@@ -117,7 +118,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/{moduleName}/{flowName}/flow",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getFlowsConfiguration(@PathVariable("moduleName") String moduleName,
                                                 @PathVariable("flowName") String flowName)
     {
@@ -139,7 +140,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/invokers",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getInvokersConfiguration()
     {
         Module<Flow> module = moduleService.getModules().get(0);
@@ -162,7 +163,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/components",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getComponentsConfiguration()
     {
         Module<Flow> module = moduleService.getModules().get(0);
@@ -181,7 +182,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/{moduleName}/{flowName}/invokers",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getInvokersConfiguration(@PathVariable("moduleName") String moduleName,
                                                    @PathVariable("flowName") String flowName)
     {
@@ -201,7 +202,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
         value = "/{moduleName}/{flowName}/{componentName}/invoker",
         produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getInvokerConfiguration(@PathVariable("moduleName") String moduleName,
                                                    @PathVariable("flowName") String flowName,
                                                    @PathVariable("componentName") String componentname)
@@ -226,7 +227,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/{moduleName}/{flowName}/components",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getComponentsConfiguration(@PathVariable("moduleName") String moduleName,
                                                      @PathVariable("flowName") String flowName)
     {
@@ -248,7 +249,7 @@ public class ConfigurationApplication
     @RequestMapping(method = RequestMethod.GET,
         value = "/{moduleName}/{flowName}/{componentName}",
         produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getComponentConfiguration(@PathVariable("moduleName") String moduleName,
                                                     @PathVariable("flowName") String flowName,
                                                     @PathVariable("componentName") String componentName)
@@ -268,7 +269,7 @@ public class ConfigurationApplication
      * @return ResponseEntity with HTTP status OK upon successful update
      */
     @RequestMapping(method = RequestMethod.PUT)
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity putConfiguration(@RequestBody ConfigurationMetaData configurationMetaData,
                                            @RequestHeader HttpHeaders headers)
     {
@@ -308,7 +309,7 @@ public class ConfigurationApplication
      */
     @RequestMapping(method = RequestMethod.DELETE,
         value = "/{configurationId}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity deleteConfiguration(@PathVariable("configurationId") String configurationId,
                                               @RequestHeader HttpHeaders headers)
     {

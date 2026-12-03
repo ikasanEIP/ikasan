@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
 import org.springframework.util.FileCopyUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -51,7 +51,7 @@ public class DownloadLogFileApplication {
      * @return ResponseEntity representing the list of log files in JSON format
      */
     @RequestMapping(method = RequestMethod.GET, path = {"/listLogFiles"}, produces = {MediaType.APPLICATION_JSON_VALUE})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity listLogFiles(@RequestParam(required = true, name = "maxFileSize") long maxFileSizeInBytes) {
 
         try {
@@ -101,7 +101,7 @@ public class DownloadLogFileApplication {
      * @return ResponseEntity containing the downloaded log file as octet-stream
      */
     @RequestMapping(method = RequestMethod.GET, path = {"/downloadLogFile"}, produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity<StreamingResponseBody> downloadLogFile(@RequestParam(required = true, name = "fullFilePath") String fullFilePath,
                                                                  @RequestParam(required = true, name = "maxFileSize") long maxFileSizeInBytes) {
         try {

@@ -57,7 +57,8 @@ import org.ikasan.wiretap.listener.JobAwareFlowEventListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanRead;
+import org.ikasan.rest.module.security.IkasanWrite;
 import org.springframework.web.bind.annotation.*;
 
 import java.text.ParseException;
@@ -97,7 +98,7 @@ public class WiretapApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
                     value = "/trigger")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity createTrigger(@RequestBody TriggerDto triggerDto)
     {
         String userName = triggerDto.getUserName()!=null?triggerDto.getUserName(): UserUtil.getUser();
@@ -142,7 +143,7 @@ public class WiretapApplication
      */
     @RequestMapping(method = RequestMethod.DELETE,
                     value = {"/trigger/{triggerId}", "/trigger/{triggerId}/{user}"})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity delete(@PathVariable("triggerId") Long triggerId,
                                  @PathVariable(value = "user", required = false) String user)
     {
@@ -179,7 +180,7 @@ public class WiretapApplication
      */
     @RequestMapping(method = RequestMethod.GET,
                     value = "/triggers")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get()
     {
         List<TriggerDto> dtos = jobAwareFlowEventListener.getTriggers().stream()
@@ -214,7 +215,7 @@ public class WiretapApplication
 
     @RequestMapping(method = RequestMethod.GET,
                     value = "/")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get(@RequestParam(value = "pageNumber",
                                             defaultValue = "0") int pageNumber, @RequestParam(value = "pageSize",
                                                                                               defaultValue = "20") int pageSize,

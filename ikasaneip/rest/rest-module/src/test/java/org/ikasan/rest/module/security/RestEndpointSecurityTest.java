@@ -81,6 +81,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -98,6 +99,7 @@ public class RestEndpointSecurityTest
     private static final String USER = "admin";
     private static final String PASSWORD = "secret";
     private static final String READ_ONLY_USER = "reader";
+    private static final String WRITE_USER = "operator";
     private static final String STANDBY = "/rest/scheduler/standby";
     private static final String MODULE_CONTROL = "/rest/moduleControl";
     private static final String STOP_FLOW = "{\"moduleName\":\"testModule\",\"flowName\":\"testFlow\",\"action\":\"stop\"}";
@@ -136,6 +138,8 @@ public class RestEndpointSecurityTest
             .when(authenticationService).login(USER, PASSWORD);
         Mockito.doReturn(authentication(READ_ONLY_USER, PASSWORD, "ReadBlueConsole"))
             .when(authenticationService).login(READ_ONLY_USER, PASSWORD);
+        Mockito.doReturn(authentication(WRITE_USER, PASSWORD, "WriteBlueConsole"))
+            .when(authenticationService).login(WRITE_USER, PASSWORD);
     }
 
     // ---- POST with no body: scheduler standby ----
@@ -171,10 +175,27 @@ public class RestEndpointSecurityTest
     }
 
     @Test
-    public void user_without_rest_authority_is_refused() throws Exception
+    public void read_console_user_cannot_put_scheduler_in_standby() throws Exception
     {
         mockMvc.perform(post(STANDBY).with(httpBasic(READ_ONLY_USER, PASSWORD))).andExpect(status().isForbidden());
+        mockMvc.perform(post(STANDBY).session(login(READ_ONLY_USER)).with(csrf().asHeader()))
+            .andExpect(status().isForbidden());
         Mockito.verify(platformScheduler, Mockito.never()).standby();
+    }
+
+    @Test
+    public void write_console_user_with_session_can_put_scheduler_in_standby() throws Exception
+    {
+        mockMvc.perform(post(STANDBY).session(login(WRITE_USER)).with(csrf().asHeader())).andExpect(status().isOk());
+        Mockito.verify(platformScheduler).standby();
+    }
+
+    @Test
+    public void read_console_user_with_session_can_read_flow_state() throws Exception
+    {
+        mockMvc.perform(get(MODULE_CONTROL + "/testModule").session(login(READ_ONLY_USER)))
+            .andExpect(status().isNotFound());   // reached the endpoint, which has no such module
+        Mockito.verify(moduleService).getModule("testModule");
     }
 
     // ---- PUT with a JSON body: flow control ----
@@ -232,8 +253,13 @@ public class RestEndpointSecurityTest
 
     private MockHttpSession login() throws Exception
     {
+        return login(USER);
+    }
+
+    private MockHttpSession login(String user) throws Exception
+    {
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
-                .param("j_username", USER).param("j_password", PASSWORD).with(csrf()))
+                .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/home.htm"))
             .andReturn();

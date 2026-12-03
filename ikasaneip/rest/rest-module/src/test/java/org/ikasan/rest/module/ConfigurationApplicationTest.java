@@ -289,4 +289,26 @@ public class ConfigurationApplicationTest
         return getClass().getResourceAsStream(fileName);
     }
 
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_delete_configuration() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.delete("/rest/configuration/testConfigId")
+            .contentType(MediaType.APPLICATION_JSON_VALUE));
+        Mockito.verifyNoInteractions(configurationManagement, systemEventService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_delete_configuration() throws Exception
+    {
+        Configuration configuration = new DefaultConfiguration("testConfigId");
+        Mockito.when(configurationManagement.getConfiguration("testConfigId")).thenReturn(configuration);
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.delete("/rest/configuration/testConfigId")
+            .contentType(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        Mockito.verify(configurationManagement).deleteConfiguration(configuration);
+    }
 }

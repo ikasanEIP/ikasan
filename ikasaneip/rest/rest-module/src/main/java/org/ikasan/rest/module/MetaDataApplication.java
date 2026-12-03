@@ -12,7 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanRead;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -55,7 +55,7 @@ public class MetaDataApplication
     @RequestMapping(method = RequestMethod.GET,
             value = "/flow/{moduleName}/{flowName}",
             produces = {"application/json"})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getFlowMetadata(@PathVariable("moduleName") String moduleName,
                                               @PathVariable("flowName") String flowName) {
 
@@ -78,7 +78,7 @@ public class MetaDataApplication
     @RequestMapping(method = RequestMethod.GET,
         value = "/module/{moduleName}",
         produces = {"application/json"})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getModuleMetadata(@PathVariable("moduleName") String moduleName) {
 
         Module<Flow> module = moduleContainer.getModule(moduleName);
