@@ -60,6 +60,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -82,6 +83,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @RunWith(SpringJUnit4ClassRunner.class)
 @SpringBootTest(classes = { WebSecurityConfig.class, WebSecurityConfigTest.TestConfig.class })
+@TestPropertySource(properties = "ikasan.additional.unsecured.endpoint=/public/**,/status")
 public class WebSecurityConfigTest
 {
     private static final String USER = "admin";
@@ -227,6 +229,66 @@ public class WebSecurityConfigTest
             .andExpect(redirectedUrl("/login.jsp"));
     }
 
+    @Test
+    public void login_changes_session_id() throws Exception
+    {
+        // a session id known before login, for example one planted by an attacker, must not become the logged-in session
+        MockHttpSession session = new MockHttpSession();
+        String idBeforeLogin = session.getId();
+        MvcResult result = mockMvc.perform(post("/j_spring_security_check").session(session)
+                .param("j_username", USER).param("j_password", PASSWORD).with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andReturn();
+        assertNotEquals(idBeforeLogin, result.getRequest().getSession(false).getId());
+    }
+
+    @Test
+    public void logout_without_csrf_token_is_refused() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post("/j_spring_security_logout").session(session)).andExpect(status().isForbidden());
+        assertFalse(session.isInvalid());
+        mockMvc.perform(get(REST).session(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    public void logout_ends_session() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post("/j_spring_security_logout").session(session).with(csrf()).accept(MediaType.TEXT_HTML))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/"))
+            .andExpect(cookie().maxAge("JSESSIONID", 0));
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    public void console_logout_with_fetch_ends_session_without_redirect() throws Exception
+    {
+        MockHttpSession session = login();
+        mockMvc.perform(post("/j_spring_security_logout").session(session).with(csrf().asHeader())
+                .header("X-Requested-With", "XMLHttpRequest"))
+            .andExpect(status().isNoContent());
+        assertTrue(session.isInvalid());
+    }
+
+    // ---- ikasan.additional.unsecured.endpoint ----
+
+    @Test
+    public void additional_unsecured_endpoints_do_not_need_login() throws Exception
+    {
+        mockMvc.perform(get("/public/securityTest")).andExpect(status().isOk());
+        mockMvc.perform(get("/status")).andExpect(status().isOk());
+    }
+
+    @Test
+    public void paths_not_listed_as_unsecured_still_need_login() throws Exception
+    {
+        mockMvc.perform(get("/status/other").accept(MediaType.TEXT_HTML))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login.jsp"));
+    }
+
     private MockHttpSession login() throws Exception
     {
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
@@ -305,5 +367,9 @@ public class WebSecurityConfigTest
         @PostMapping("/modules/securityTest.htm")
         @ResponseBody
         public String post() { return "ok"; }
+
+        @GetMapping({ "/public/securityTest", "/status", "/status/other" })
+        @ResponseBody
+        public String get() { return "ok"; }
     }
 }
