@@ -41,24 +41,47 @@
 package org.ikasan.rest.module.security;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.server.servlet.CookieSameSiteSupplier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.pathPattern;
+
+/**
+ * The module's security filter chain, shared by the REST API and the web console.
+ * <ul>
+ *     <li>Users log in with the login form and are then identified by their HTTP session.</li>
+ *     <li>Machine clients, such as the Dashboard, use HTTP Basic on every request.</li>
+ *     <li>Requests that change state and are authenticated by the session need a CSRF token.
+ *     REST requests that carry an {@code Authorization} header are exempt, because a browser
+ *     cannot add that header to a cross-site request.</li>
+ *     <li>{@link RestCrossSiteRequestFilter} rejects REST POSTs that could come from a
+ *     cross-site HTML form using credentials the browser has cached.</li>
+ * </ul>
+ * Access to {@code /rest/**} is decided per endpoint with {@code @PreAuthorize}.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableWebMvc
 @EnableMethodSecurity
 public class WebSecurityConfig {
+
+    static final String REST_PATHS = "/rest/**";
+
+    static final String SESSION_COOKIE_SAME_SITE_PROPERTY = "server.servlet.session.cookie.same-site";
 
     @Value("${ikasan.additional.unsecured.endpoint:}")
     private List<String> additionalUnsecuredEndpoints = new ArrayList<>();
@@ -70,7 +93,9 @@ public class WebSecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        additionalUnsecuredEndpoints.addAll(List.of("/login.jsp", "/css/**", "/images/**", "/js/**", "/rest/**", "/actuator/**"));
+        additionalUnsecuredEndpoints.addAll(List.of("/login.jsp", "/css/**", "/images/**", "/js/**", REST_PATHS, "/actuator/**"));
+        RequestMatcher restRequestWithAuthorizationHeader = request ->
+            request.getHeader("Authorization") != null && pathPattern(REST_PATHS).matches(request);
         http
             .httpBasic(httpSecurityHttpBasicConfigurer -> {})
             .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry
@@ -94,7 +119,8 @@ public class WebSecurityConfig {
                 .logoutUrl("/j_spring_security_logout")
                 .deleteCookies("JSESSIONID"))
             .csrf(httpSecurityCsrfConfigurer
-                -> httpSecurityCsrfConfigurer.ignoringRequestMatchers("/rest/**", "/modules/**", "/j_spring_security_check"))
+                -> httpSecurityCsrfConfigurer.ignoringRequestMatchers(restRequestWithAuthorizationHeader))
+            .addFilterBefore(new RestCrossSiteRequestFilter(pathPattern(REST_PATHS)), CsrfFilter.class)
             .headers(httpSecurityHeadersConfigurer
                 -> {httpSecurityHeadersConfigurer.frameOptions(frameOptionsConfig
                     -> frameOptionsConfig.sameOrigin());
@@ -103,5 +129,17 @@ public class WebSecurityConfig {
             });
 
         return http.build();
+    }
+
+    /**
+     * Sends the session cookie with {@code SameSite=Lax}, so browsers do not send it with cross-site POSTs.
+     * A module that sets {@value #SESSION_COOKIE_SAME_SITE_PROPERTY} keeps its own setting.
+     */
+    @Bean
+    public CookieSameSiteSupplier ikasanSessionCookieSameSiteSupplier(Environment environment) {
+        if (environment.containsProperty(SESSION_COOKIE_SAME_SITE_PROPERTY)) {
+            return cookie -> null;
+        }
+        return CookieSameSiteSupplier.ofLax().whenHasName("JSESSIONID");
     }
 }

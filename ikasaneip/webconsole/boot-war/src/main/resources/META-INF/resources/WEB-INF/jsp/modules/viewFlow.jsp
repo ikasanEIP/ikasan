@@ -54,6 +54,7 @@
                 <c:param name="flowName" value="${flow.name}"/>
               </c:url>
 <form action="${initiatorLink}" method="post">
+    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
     Startup Type : <select name="startupType">
         <option value="MANUAL" <c:if test="${startupControl.manual}">selected="selected" </c:if>  >Manual</option>
         <option value="AUTOMATIC" <c:if test="${startupControl.automatic}">selected="selected" </c:if>  >Automatic</option>

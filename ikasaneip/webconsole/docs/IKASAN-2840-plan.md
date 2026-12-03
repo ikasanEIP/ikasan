@@ -76,11 +76,17 @@ The levels become annotations (for example `@IkasanRead`, `@IkasanWrite`, `@Ikas
 Filter chain target:
 - One chain still serves `/rest/**`. It accepts a session (console) or HTTP Basic (machine clients).
 - The console never triggers a Basic prompt: `/rest/**` answers `401` without `WWW-Authenticate` when the request is
-  from the console (`X-Requested-With` header). This stops browsers caching Basic credentials and sending them cross-site.
-- CSRF is enforced on `/rest/**` for session-authenticated state changes (token from `CookieCsrfTokenRepository`, sent
-  as a header by the console). Requests that carry `Authorization: Basic` are exempt, as today.
-- State-changing REST calls require `Content-Type: application/json` or the custom header, so a plain cross-site HTML form cannot reach them.
-- Session cookie: `HttpOnly`, `SameSite=Lax`, `Secure` when served over HTTPS (property), with session fixation protection and an idle timeout.
+  from the console (`X-Requested-With: XMLHttpRequest`, Spring Security's default). This stops browsers caching Basic
+  credentials and sending them cross-site.
+- CSRF is enforced on `/rest/**` for session-authenticated state changes. The token is kept in the session and the
+  console page carries it (phase 5), sent back as the `X-CSRF-TOKEN` header. REST requests that carry an
+  `Authorization` header are exempt, as Basic clients are today.
+- REST POSTs with a content type an HTML form can send (`application/x-www-form-urlencoded`, `multipart/form-data`,
+  `text/plain`) get `415`. A cross-site page can only send GET and POST without a CORS preflight, so PUT and DELETE need no check.
+- Session cookie: `HttpOnly` (Boot default), `SameSite=Lax` (set by Ikasan unless the module sets
+  `server.servlet.session.cookie.same-site`), `Secure` via `server.servlet.session.cookie.secure=true` when served over
+  HTTPS. Session fixation protection and the idle timeout are Spring defaults.
+- Basic requests do not create a session.
 - `IkasanAuthentication` implements `CredentialsContainer`, so the password is erased after login and never sits in the session.
 - `/modules/**` and `/j_spring_security_check` leave the CSRF ignore list. `ikasan.additional.unsecured.endpoint` keeps working.
 

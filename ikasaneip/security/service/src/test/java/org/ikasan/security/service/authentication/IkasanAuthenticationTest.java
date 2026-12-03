@@ -6,6 +6,10 @@ import org.jmock.Mockery;
 import org.jmock.imposters.ByteBuddyClassImposteriser;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 
 import java.security.Principal;
@@ -338,5 +342,47 @@ public class IkasanAuthenticationTest
         IkasanAuthentication authentication = new IkasanAuthentication(true, principal, authorities, credentials, previousLoginTimestamp);
         assertFalse(authentication.hasGrantedAuthority("read_privilege")); // Different case
         mockery.assertIsSatisfied();
+    }
+
+    /**
+     * The password must not outlive authentication.
+     */
+    @Test
+    public void test_erase_credentials()
+    {
+        IkasanAuthentication authentication = new IkasanAuthentication(true, principal, authorities, credentials, previousLoginTimestamp);
+        authentication.eraseCredentials();
+        assertNull(authentication.getCredentials());
+        assertTrue(authentication.isAuthenticated());
+    }
+
+    /**
+     * Spring Security's ProviderManager erases the password from the authentication it returns,
+     * so the password is not stored in the security context or the HTTP session.
+     */
+    @Test
+    public void test_provider_manager_erases_credentials_after_authentication()
+    {
+        IkasanAuthentication ikasanAuthentication = new IkasanAuthentication(true, principal, authorities, credentials, previousLoginTimestamp);
+        AuthenticationProvider provider = new AuthenticationProvider()
+        {
+            @Override
+            public Authentication authenticate(Authentication authentication)
+            {
+                return ikasanAuthentication;
+            }
+
+            @Override
+            public boolean supports(Class<?> authentication)
+            {
+                return true;
+            }
+        };
+
+        Authentication result = new ProviderManager(provider)
+            .authenticate(new UsernamePasswordAuthenticationToken("user", credentials));
+
+        assertSame(ikasanAuthentication, result);
+        assertNull(result.getCredentials());
     }
 }
