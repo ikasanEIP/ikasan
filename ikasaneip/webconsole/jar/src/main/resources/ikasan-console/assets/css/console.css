@@ -164,7 +164,7 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; 
 .data-table tbody tr:hover { background: var(--ikasan-blue-light); }
 .data-table td.empty { color: var(--muted); }
 .data-table td { overflow-wrap: break-word; }
-.data-table .state, .data-table .button { white-space: nowrap; }
+.data-table .state, .data-table .button, .data-table code, .nowrap { white-space: nowrap; }
 
 .state { display: inline-block; white-space: nowrap; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.85rem; background: #e6e9ec; }
 .state-running { background: #d8f0dc; color: #1e6b2c; }

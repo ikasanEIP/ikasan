@@ -110,7 +110,7 @@ async function searchView() {
     ]);
     const rows = (result.pagedResults || []).map((event) => [
         h('a', { href: eventLink(event.identifier) }, String(event.identifier)),
-        formatTime(event.timestamp),
+        h('span', { class: 'nowrap' }, formatTime(event.timestamp)),
         event.flowName,
         event.componentName,
         event.eventId

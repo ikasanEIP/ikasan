@@ -52,7 +52,7 @@ deleted:
 | Wiretap housekeeping button | | **decommissioned**: not ported; the scheduled housekeeper still runs |
 | System event search | `GET /rest/systemEvent/` | none |
 | System event housekeeping button | | **decommissioned**: not ported; the scheduled housekeeper still runs |
-| Scheduler view, standby, resume | `GET /rest/scheduler/`, `POST /rest/scheduler/standby`, `/resume` | none |
+| Scheduler view, standby, resume | `GET /rest/scheduler/`, `GET /rest/scheduler/status`, `POST /rest/scheduler/standby`, `/resume` | `status` added in phase 6: the triggers do not say whether the scheduler is in standby |
 | Users: list, view, create, delete, enable/disable, change password, grant/revoke authority | | **decommissioned**: no page in the new console and no new REST endpoint |
 | Who am I (name, authorities, to show or hide actions) | `GET /rest/user/current` | added in phase 4 |
 
@@ -174,6 +174,15 @@ for each role, and is covered by front-end tests.
   indented in the browser (the JSP page did this only for XML, and failed for valid XML) and can be shown as stored.
   Payloads are always shown as text. Browser tests: `WiretapPageTest`, 7 tests, with events stored through
   `WiretapService` by the test module.
+- Done (3, system events and scheduler): `/console/system-events` searches by subject, action and user (exact
+  matches, as the REST API does) and time, newest first, a page at a time. `/console/scheduler` shows whether the
+  scheduler is running, in standby or shut down, and its triggers with schedule, next and previous run; write-level
+  users can put it in standby (after a confirmation) and resume it. New read-level endpoint
+  `GET /rest/scheduler/status` with tests and readme entry. Every page has now moved, so the placeholder page and
+  `ConsolePage.jspConsolePath` are gone. Browser tests: `SystemEventsPageTest` 4, `SchedulerPageTest` 4; 44 in all.
+- Phase 6 is done: every row of the feature mapping table except the decommissioned ones works in the new console
+  and is covered by browser tests for the read, write and admin roles. The JSP console still runs beside it until
+  phase 7.
 
 ### Front-end tests
 - **Tool:** Playwright for Java, run from JUnit, driving headless Chromium. It keeps the build Maven-only: no Node.js toolchain.
