@@ -1,8 +1,9 @@
 /*
  * Runs on every console page except the login page: shows who is logged in, the navigation the user may use,
- * and the logout button. Page scripts can wait for the "ikasan:user" event to get the user.
+ * and the logout button. Page scripts get the user from user.js.
  */
-import { get, logout, showError } from './api.js';
+import { logout, showError } from './api.js';
+import { currentUser } from './user.js';
 import { hasLevel } from './roles.js';
 
 function showNoAccess() {
@@ -27,7 +28,7 @@ function showUser(user) {
 async function start() {
     document.getElementById('logout').addEventListener('click', () => logout().catch(showError));
     try {
-        const user = await get('rest/user/current');
+        const user = await currentUser;
         showUser(user);
         document.dispatchEvent(new CustomEvent('ikasan:user', { detail: user }));
     } catch (error) {
