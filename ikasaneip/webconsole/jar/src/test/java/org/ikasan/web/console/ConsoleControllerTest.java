@@ -208,7 +208,7 @@ public class ConsoleControllerTest
     public void assets_are_served() throws Exception
     {
         for (String asset : new String[] { "js/app.js", "js/api.js", "js/roles.js", "js/user.js", "js/dom.js",
-            "js/configuration.js", "js/pages/modules.js", "css/console.css", "img/ikasan.svg" })
+            "js/configuration.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js", "css/console.css", "img/ikasan.svg" })
         {
             mockMvc.perform(get("/console/assets/" + asset)).andExpect(status().isOk());
         }
