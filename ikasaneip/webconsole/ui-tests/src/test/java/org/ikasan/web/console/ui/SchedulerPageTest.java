@@ -60,7 +60,7 @@ public class SchedulerPageTest
     private Page open(TestUser user)
     {
         Page page = browser.login(user);
-        page.navigate(browser.module().url("console/scheduler"));
+        page.navigate(browser.module().url("scheduler"));
         waitUntilLoaded(page);
         return page;
     }
@@ -134,7 +134,7 @@ public class SchedulerPageTest
         try
         {
             api(page, "put('rest/moduleControl', " + flow.formatted("start") + ")");
-            page.navigate(browser.module().url("console/scheduler"));
+            page.navigate(browser.module().url("scheduler"));
             waitUntilLoaded(page);
             Locator row = page.locator("#triggers tbody tr", new Page.LocatorOptions().setHasText("uiTestJob"));
             assertThat(row).containsText("0 0 0 1 1 ?");

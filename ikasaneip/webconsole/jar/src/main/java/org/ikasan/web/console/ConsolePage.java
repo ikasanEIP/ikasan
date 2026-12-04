@@ -46,7 +46,7 @@ import java.util.Optional;
 /**
  * A page of the console, shown in the navigation.
  *
- * @param id the last part of the page's path, {@code /console/{id}}
+ * @param id the page's path below the module's context path, {@code /{id}}
  * @param title the name shown in the navigation
  * @param level the REST authorisation level the page needs, {@code read} or {@code write}; the browser hides the page
  *              from users without it
@@ -59,6 +59,16 @@ public record ConsolePage(String id, String title, String level)
         new ConsolePage("wiretap", "Wiretap events", "read"),
         new ConsolePage("system-events", "System events", "read"),
         new ConsolePage("scheduler", "Scheduler", "read"));
+
+    /**
+     * The request mapping of the pages. It names each page, so that the console does not take other addresses at the
+     * module's root, such as the module's own static files or the old {@code .htm} pages. {@code ConsoleControllerTest}
+     * checks it matches {@link #PAGES}.
+     */
+    public static final String PATHS = "/{pageId:modules|wiretap|system-events|scheduler}";
+
+    /** The page the console opens on, after login and at the module's root. */
+    public static final ConsolePage HOME = PAGES.get(0);
 
     public static Optional<ConsolePage> find(String id)
     {

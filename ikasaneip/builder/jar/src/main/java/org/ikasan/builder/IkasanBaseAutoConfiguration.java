@@ -86,7 +86,6 @@ import java.util.Map;
         "classpath:topology-conf.xml",
         "classpath:datasource-conf.xml",
         "classpath:security-service-boot-conf.xml",
-        "classpath:springapp-servlet-boot.xml",
 } )
 @Import({ ExceptionConfig.class, IkasanTransactionConfiguration.class, IkasanWebAutoConfiguration.class, IkasanSecurityConfiguration.class, IkasanModuleAutoConfiguration.class,
             WebSecurityConfig.class, IkasanRestAutoConfiguration.class, IkasanMonitorAutoConfiguration.class, ErrorReportingAutoConfiguration.class,

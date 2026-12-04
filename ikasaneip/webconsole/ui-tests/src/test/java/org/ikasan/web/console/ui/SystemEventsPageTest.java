@@ -71,7 +71,7 @@ public class SystemEventsPageTest
     private Page open(TestUser user, String query)
     {
         Page page = browser.login(user);
-        page.navigate(browser.module().url("console/system-events" + query));
+        page.navigate(browser.module().url("system-events" + query));
         waitUntilLoaded(page);
         return page;
     }
@@ -89,7 +89,7 @@ public class SystemEventsPageTest
     private static void submitSearch(Page page)
     {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Search").setExact(true)).click();
-        page.waitForURL("**/console/system-events?**");
+        page.waitForURL("**/system-events?**");
         waitUntilLoaded(page);
     }
 
@@ -157,7 +157,7 @@ public class SystemEventsPageTest
     public void a_change_made_in_the_console_is_recorded_with_the_user()
     {
         Page page = browser.login(OPERATOR);
-        page.navigate(browser.module().url("console/modules?flow=" + encode(FLOW_NAME) + "&element=" + encode("Dev Null Producer")));
+        page.navigate(browser.module().url("modules?flow=" + encode(FLOW_NAME) + "&element=" + encode("Dev Null Producer")));
         waitUntilLoaded(page);
         page.onDialog(dialog -> dialog.accept());
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add wiretap before")).click();
@@ -169,7 +169,7 @@ public class SystemEventsPageTest
         assertThat(page.locator("#flash-banner")).hasText("Trigger deleted.");
         waitUntilLoaded(page);
 
-        page.navigate(browser.module().url("console/system-events?actor=operator&action=" + encode("Delete Wiretap")));
+        page.navigate(browser.module().url("system-events?actor=operator&action=" + encode("Delete Wiretap")));
         waitUntilLoaded(page);
         assertThat(results(page).first()).containsText("Delete Wiretap");
         assertThat(results(page).first()).containsText("Dev Null Producer");

@@ -146,13 +146,13 @@ public class ConsoleBrowser extends ExternalResource
 
     public Page login(String username, String password)
     {
-        open("console/login");
+        open("login");
         page.getByLabel("User name").fill(username);
         page.getByLabel("Password").fill(password);
         page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
             new Page.GetByRoleOptions().setName("Log in")).click();
         page.waitForLoadState();
-        if (page.url().contains("/console/login"))
+        if (page.url().contains("/login"))
         {
             return page;
         }

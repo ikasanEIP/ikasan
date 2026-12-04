@@ -283,8 +283,6 @@
         <version.org.springframework>7.0.9</version.org.springframework>
         <version.org.springframework.security>7.1.0</version.org.springframework.security>
         <version.org.springframework.ldap>3.3.8</version.org.springframework.ldap>
-        <version.org.springframework.webflow>3.0.2</version.org.springframework.webflow>
-        <version.org.springframework.webflow-spring-js>2.4.8.RELEASE</version.org.springframework.webflow-spring-js>
         <version.spring.cloud.config.client>5.0.4</version.spring.cloud.config.client>
         <version.org.springboot>4.1.0</version.org.springboot>
         <version.org.springframework.shell>3.2.1</version.org.springframework.shell>
@@ -341,8 +339,6 @@
         <version.org.aspectj>1.9.21</version.org.aspectj>
         <version.org.aspectjrt>1.9.21</version.org.aspectjrt>
         <version.jakarta.servlet>6.1.0-M1</version.jakarta.servlet>
-        <version.jakarta.servlet.jsp.jstl>3.0.0</version.jakarta.servlet.jsp.jstl>
-        <version.glassfish.jakarta.servlet.jsp.jstl>3.0.0</version.glassfish.jakarta.servlet.jsp.jstl>
         <version.activemq>6.2.7</version.activemq>
         <version.geronimo.spec>1.4-rc3</version.geronimo.spec>
         <version.geronimo.jms.spec>1.1.1</version.geronimo.jms.spec>
@@ -1869,18 +1865,6 @@
                 <version>${version.org.springframework}</version>
             </dependency>
 
-            <dependency>
-                <groupId>jakarta.servlet.jsp.jstl</groupId>
-                <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-                <version>${version.jakarta.servlet.jsp.jstl}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.glassfish.web</groupId>
-                <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-                <version>${version.glassfish.jakarta.servlet.jsp.jstl}</version>
-            </dependency>
-
 
             <dependency>
                 <groupId>javax.annotation</groupId>
@@ -2340,12 +2324,6 @@
             <dependency>
                 <groupId>org.springframework.security</groupId>
                 <artifactId>spring-security-ldap</artifactId>
-                <version>${version.org.springframework.security}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.security</groupId>
-                <artifactId>spring-security-taglibs</artifactId>
                 <version>${version.org.springframework.security}</version>
             </dependency>
 
@@ -2847,32 +2825,8 @@
 
             <dependency>
                 <groupId>org.apache.tomcat.embed</groupId>
-                <artifactId>tomcat-embed-jasper</artifactId>
-                <version>${version.tomcat}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.apache.tomcat.embed</groupId>
                 <artifactId>tomcat-embed-websocket</artifactId>
                 <version>${version.tomcat}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-js</artifactId>
-                <version>${version.org.springframework.webflow-spring-js}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-webflow</artifactId>
-                <version>${version.org.springframework.webflow}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-binding</artifactId>
-                <version>${version.org.springframework.webflow}</version>
             </dependency>
 
             <dependency>
@@ -3208,12 +3162,6 @@
             <dependency>
                 <groupId>org.thymeleaf</groupId>
                 <artifactId>thymeleaf</artifactId>
-                <version>${version.thymeleaf}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.thymeleaf</groupId>
-                <artifactId>thymeleaf-spring5</artifactId>
                 <version>${version.thymeleaf}</version>
             </dependency>
 

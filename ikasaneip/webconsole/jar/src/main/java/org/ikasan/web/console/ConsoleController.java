@@ -51,7 +51,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -60,14 +59,20 @@ import java.util.List;
  * Serves the console's page shells. The pages load their data from {@code /rest/**} in the browser.
  */
 @Controller
-@RequestMapping("/console")
 public class ConsoleController
 {
     private final ObjectProvider<ModuleService> moduleService;
 
-    public ConsoleController(ObjectProvider<ModuleService> moduleService)
+    private final String apiDocumentationPath;
+
+    /**
+     * @param moduleService the module's service, for its name
+     * @param apiDocumentationPath the address of the REST API's Swagger UI page, or null when the module has none
+     */
+    public ConsoleController(ObjectProvider<ModuleService> moduleService, String apiDocumentationPath)
     {
         this.moduleService = moduleService;
+        this.apiDocumentationPath = apiDocumentationPath;
     }
 
     /**
@@ -86,18 +91,7 @@ public class ConsoleController
         }
         model.addAttribute("moduleName", moduleName());
         model.addAttribute("pages", ConsolePage.PAGES);
-    }
-
-    @GetMapping("")
-    public String root()
-    {
-        return "redirect:/console/";
-    }
-
-    @GetMapping("/")
-    public String home()
-    {
-        return "console/home";
+        model.addAttribute("apiDocumentationPath", apiDocumentationPath);
     }
 
     @GetMapping("/login")
@@ -106,7 +100,7 @@ public class ConsoleController
         return "console/login";
     }
 
-    @GetMapping("/{pageId}")
+    @GetMapping(ConsolePage.PATHS)
     public String page(@PathVariable("pageId") String pageId, Model model)
     {
         ConsolePage page = ConsolePage.find(pageId)

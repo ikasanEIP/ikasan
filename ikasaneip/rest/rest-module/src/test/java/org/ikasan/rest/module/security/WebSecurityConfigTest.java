@@ -68,6 +68,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.Assert.*;
@@ -199,11 +200,11 @@ public class WebSecurityConfigTest
     }
 
     @Test
-    public void console_post_needs_csrf_token() throws Exception
+    public void session_post_to_other_pages_needs_csrf_token() throws Exception
     {
         MockHttpSession session = login();
-        mockMvc.perform(post("/modules/securityTest.htm").session(session)).andExpect(status().isForbidden());
-        mockMvc.perform(post("/modules/securityTest.htm").session(session).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(post("/modules/securityTest").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/modules/securityTest").session(session).with(csrf())).andExpect(status().isOk());
     }
 
     @Test
@@ -224,11 +225,21 @@ public class WebSecurityConfigTest
     }
 
     @Test
-    public void anonymous_browser_page_request_is_sent_to_login() throws Exception
+    public void anonymous_browser_page_request_is_sent_to_console_login() throws Exception
     {
-        mockMvc.perform(get("/home.htm").accept(MediaType.TEXT_HTML))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/login.jsp"));
+        for (String page : List.of("/", "/home.htm", "/status/other"))
+        {
+            mockMvc.perform(get(page).accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
+    }
+
+    @Test
+    public void old_login_page_address_does_not_need_login() throws Exception
+    {
+        // the console redirects it to /login
+        mockMvc.perform(get("/login.jsp")).andExpect(status().isOk());
     }
 
     @Test
@@ -259,7 +270,7 @@ public class WebSecurityConfigTest
         MockHttpSession session = login();
         mockMvc.perform(post("/j_spring_security_logout").session(session).with(csrf()).accept(MediaType.TEXT_HTML))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/"))
+            .andExpect(redirectedUrl("/login?logout"))
             .andExpect(cookie().maxAge("JSESSIONID", 0));
         assertTrue(session.isInvalid());
     }
@@ -288,66 +299,67 @@ public class WebSecurityConfigTest
     {
         mockMvc.perform(get("/status/other").accept(MediaType.TEXT_HTML))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/login.jsp"));
+            .andExpect(redirectedUrl("/login"));
     }
 
-    // ---- the browser console under /console/ ----
+    // ---- the browser console, at the root ----
 
     @Test
     public void anonymous_console_page_request_is_sent_to_console_login() throws Exception
     {
-        mockMvc.perform(get("/console/").accept(MediaType.TEXT_HTML))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/console/login"));
+        for (String page : WebSecurityConfig.CONSOLE_PAGES)
+        {
+            mockMvc.perform(get(page).accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        }
     }
 
     @Test
     public void console_login_page_and_assets_do_not_need_login() throws Exception
     {
-        mockMvc.perform(get("/console/login")).andExpect(status().isOk());
-        mockMvc.perform(get("/console/assets/js/app.js")).andExpect(status().isOk());
+        mockMvc.perform(get("/login")).andExpect(status().isOk());
+        mockMvc.perform(get("/assets/js/app.js")).andExpect(status().isOk());
     }
 
     @Test
     public void console_pages_need_a_login_but_no_console_authority() throws Exception
     {
         // what the user may see is decided by the REST endpoints the page calls
-        MockHttpSession session = login(OTHER_USER, "/console/");
-        mockMvc.perform(get("/console/").session(session)).andExpect(status().isOk());
-        mockMvc.perform(get("/home.htm").session(session)).andExpect(status().isForbidden());
+        MockHttpSession session = login(OTHER_USER);
+        for (String page : WebSecurityConfig.CONSOLE_PAGES)
+        {
+            mockMvc.perform(get(page).session(session)).andExpect(status().isOk());
+        }
+        // the old console address only redirects to the console
+        mockMvc.perform(get("/home.htm").session(session)).andExpect(status().isOk());
+        // the module's other pages, at the root too, still need a console authority
+        mockMvc.perform(get("/modules/other").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/status/other").session(session)).andExpect(status().isForbidden());
     }
 
     @Test
-    public void login_from_console_returns_to_console() throws Exception
-    {
-        login(USER, "/console/");
-    }
-
-    @Test
-    public void failed_login_from_console_returns_to_console_login() throws Exception
-    {
-        mockMvc.perform(post("/j_spring_security_check").param("ikasan-console", "")
-                .param("j_username", USER).param("j_password", "wrong").with(csrf()))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/console/login?error"));
-    }
-
-    @Test
-    public void failed_login_from_jsp_console_returns_to_jsp_login() throws Exception
+    public void failed_login_returns_to_console_login() throws Exception
     {
         mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", USER).param("j_password", "wrong").with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/login.jsp?error"));
+            .andExpect(redirectedUrl("/login?error"));
     }
 
     @Test
     public void console_pages_get_a_strict_content_security_policy() throws Exception
     {
-        mockMvc.perform(get("/console/login"))
-            .andExpect(header().string("Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
-                    + "frame-ancestors 'self'"));
+        MockHttpSession session = login();
+        List<String> paths = new ArrayList<>(List.of(WebSecurityConfig.CONSOLE_PAGES));
+        paths.addAll(List.of("/login", "/assets/js/app.js"));
+        for (String path : paths)
+        {
+            mockMvc.perform(get(path).session(session))
+                .andExpect(header().string("Content-Security-Policy",
+                    "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+                        + "frame-ancestors 'self'"));
+        }
     }
 
     @Test
@@ -355,26 +367,29 @@ public class WebSecurityConfigTest
     {
         mockMvc.perform(get("/public/securityTest"))
             .andExpect(header().string("Content-Security-Policy", "script-src 'self'"));
+        // the module's own pages next to the console's, at the root or below a console page's address
+        MockHttpSession session = login();
+        for (String path : List.of("/home.htm", "/modules/other", "/status/other"))
+        {
+            mockMvc.perform(get(path).session(session))
+                .andExpect(header().string("Content-Security-Policy", "script-src 'self'"));
+        }
     }
 
-    private MockHttpSession login(String user, String expectedConsoleTarget) throws Exception
+    /** Logs in and checks that the login goes to the console. */
+    private MockHttpSession login(String user) throws Exception
     {
-        MvcResult result = mockMvc.perform(post("/j_spring_security_check").param("ikasan-console", "")
+        MvcResult result = mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl(expectedConsoleTarget))
+            .andExpect(redirectedUrl("/modules"))
             .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
 
     private MockHttpSession login() throws Exception
     {
-        MvcResult result = mockMvc.perform(post("/j_spring_security_check")
-                .param("j_username", USER).param("j_password", PASSWORD).with(csrf()))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/home.htm"))
-            .andReturn();
-        return (MockHttpSession) result.getRequest().getSession(false);
+        return login(USER);
     }
 
     @TestConfiguration
@@ -444,12 +459,12 @@ public class WebSecurityConfigTest
     @Controller
     static class TestConsoleController
     {
-        @PostMapping("/modules/securityTest.htm")
+        @PostMapping("/modules/securityTest")
         @ResponseBody
         public String post() { return "ok"; }
 
-        @GetMapping({ "/public/securityTest", "/status", "/status/other", "/home.htm",
-            "/console/", "/console/login", "/console/assets/js/app.js" })
+        @GetMapping({ "/public/securityTest", "/status", "/status/other", "/", "/home.htm", "/login.jsp",
+            "/modules", "/wiretap", "/system-events", "/scheduler", "/modules/other", "/login", "/assets/js/app.js" })
         @ResponseBody
         public String get() { return "ok"; }
     }

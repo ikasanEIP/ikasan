@@ -72,7 +72,7 @@ async function errorMessage(response) {
 }
 
 export function goToLogin() {
-    window.location.assign(url('console/login'));
+    window.location.assign(url('login'));
 }
 
 /**
@@ -128,7 +128,7 @@ export async function logout() {
     if (!response.ok) {
         throw new ApiError(response.status, 'Logging out failed. Reload the page and try again.');
     }
-    window.location.assign(url('console/login?logout'));
+    window.location.assign(url('login?logout'));
 }
 
 /** Shows an error in the page's error banner. */
