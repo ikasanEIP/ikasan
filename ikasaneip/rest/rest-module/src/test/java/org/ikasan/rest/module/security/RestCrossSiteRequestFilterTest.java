@@ -104,9 +104,9 @@ public class RestCrossSiteRequestFilterTest
     @Test
     public void non_rest_paths_pass()
     {
-        // the login form and the console's own forms use form content types and need a CSRF token instead
+        // the login form and a module's own forms use form content types and need a CSRF token instead
         assertPassed("POST", "/j_spring_security_check", "application/x-www-form-urlencoded");
-        assertPassed("POST", "/modules/viewFlow.htm", "application/x-www-form-urlencoded");
+        assertPassed("POST", "/modules/securityTest", "application/x-www-form-urlencoded");
     }
 
     private void assertRejected(String method, String path, String contentType)

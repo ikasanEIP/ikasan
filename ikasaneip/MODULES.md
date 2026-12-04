@@ -110,7 +110,7 @@ One entry per directory under `ikasaneip/`.
 |---|---|---|---|
 | [rest](rest) | `ikasan-rest` | REST endpoints exposed by each module (`rest-module`) and a client for the dashboard (`rest-dashboard-client`) | [rest-module/readme.md](rest/rest-module/readme.md), [rest-dashboard-client/Readme.md](rest/rest-dashboard-client/Readme.md) |
 | [cli](cli) | `ikasan-cli` | Spring Shell based CLI (`shell`), including H2 migration operations | [shell/jar/Readme.md](cli/shell/jar/Readme.md) |
-| [webconsole](webconsole) | `webconsole` | Web console: the JSP console (`jar`, `boot-war`) and the new browser console under `/console/` (`jar`), with its browser tests (`ui-tests`, `webconsole-ui-tests` profile only) | [ui-tests/README.md](webconsole/ui-tests/README.md) |
+| [webconsole](webconsole) | `webconsole` | Web console: the browser console at the module's root (`jar`), the empty `boot-war` artifact kept for existing module poms, and the browser tests (`ui-tests`, `webconsole-ui-tests` profile only) | [ui-tests/README.md](webconsole/ui-tests/README.md) |
 
 ## OOTB (out of the box)
 

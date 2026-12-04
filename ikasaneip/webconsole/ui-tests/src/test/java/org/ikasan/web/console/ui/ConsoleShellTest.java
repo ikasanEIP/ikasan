@@ -46,6 +46,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.RequestOptions;
+import org.ikasan.web.console.ConsolePage;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -60,7 +61,9 @@ import static org.junit.Assert.*;
  */
 public class ConsoleShellTest
 {
-    private static final List<String> ALL_PAGES = List.of("Modules", "Wiretap events", "System events", "Scheduler");
+    /** The console's pages, then the link to the REST API's Swagger UI page. */
+    private static final List<String> ALL_PAGES =
+        List.of("Modules", "Wiretap events", "System events", "Scheduler", "REST API");
 
     @Rule
     public ConsoleBrowser browser = new ConsoleBrowser();
@@ -75,26 +78,69 @@ public class ConsoleShellTest
     @Test
     public void anonymous_user_is_sent_to_the_login_page()
     {
-        Page page = browser.open("console/");
-        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/console/login"));
+        for (String address : List.of("", "modules", "wiretap", "system-events", "scheduler"))
+        {
+            Page page = browser.open(address);
+            assertTrue(address + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));
+        }
+        Page page = browser.page();
         assertThat(page).hasTitle("Log in · " + MODULE_NAME + " · Ikasan");
     }
 
     @Test
-    public void user_logs_in_and_sees_name_and_module()
+    public void old_console_addresses_lead_to_the_console()
+    {
+        for (String oldAddress : List.of("", "home.htm", "login.jsp"))
+        {
+            Page page = browser.open(oldAddress);
+            assertTrue(oldAddress + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));
+        }
+
+        browser.login(VIEWER);
+        for (String oldAddress : List.of("", "home.htm"))
+        {
+            Page page = browser.open(oldAddress);
+            assertTrue(oldAddress + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/modules"));
+        }
+    }
+
+    @Test
+    public void other_old_console_pages_are_gone()
+    {
+        browser.expectConsoleError(error -> error.contains("404"));
+        browser.login(ADMIN);
+        Response response = browser.page().navigate(browser.module().url("modules/viewModule.htm"));
+        assertEquals(404, response.status());
+    }
+
+    @Test
+    public void user_logs_in_to_the_modules_page_and_sees_name_and_module()
     {
         Page page = browser.login(ADMIN);
-        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/console/"));
+        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/modules"));
         assertThat(page.locator("#user-name")).hasText("admin");
         assertThat(page.locator(".brand .module-name")).hasText(MODULE_NAME);
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Welcome"))).isVisible();
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Modules"))).isVisible();
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Modules");
+    }
+
+    @Test
+    public void rest_api_link_opens_swagger_ui_in_a_new_tab()
+    {
+        Page page = browser.login(VIEWER);
+        Page swagger = page.context().waitForPage(() ->
+            page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("REST API")).click());
+        swagger.waitForLoadState();
+        assertTrue(swagger.url(), swagger.url().contains(CONTEXT_PATH + "/swagger-ui/"));
+        assertThat(swagger.locator(".swagger-ui").first()).isVisible();
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Modules");
     }
 
     @Test
     public void wrong_password_shows_an_error_on_the_login_page()
     {
         Page page = browser.login(ADMIN.username(), "wrong");
-        assertTrue(page.url(), page.url().endsWith("/console/login?error"));
+        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/login?error"));
         assertThat(page.locator("#login-error")).isVisible();
     }
 
@@ -103,11 +149,11 @@ public class ConsoleShellTest
     {
         Page page = browser.login(VIEWER);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Log out")).click();
-        page.waitForURL("**/console/login?logout");
+        page.waitForURL("**/login?logout");
         assertThat(page.locator("#logged-out")).isVisible();
 
-        browser.open("console/");
-        assertTrue(page.url(), page.url().endsWith("/console/login"));
+        browser.open("modules");
+        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));
     }
 
     @Test
@@ -118,7 +164,7 @@ public class ConsoleShellTest
         browser.context().clearCookies();
         page.evaluate("async () => { const api = await import('./assets/js/api.js'); "
             + "try { await api.get('rest/user/current'); } catch (e) { } }");
-        page.waitForURL("**/console/login");
+        page.waitForURL("**/login");
     }
 
     // ---- navigation per role ----
@@ -154,17 +200,17 @@ public class ConsoleShellTest
         Page page = browser.login(OUTSIDER);
         assertThat(visibleNavigation(page)).hasCount(0);
         assertThat(page.locator("#no-access")).isVisible();
-        assertThat(page.locator("#welcome")).isHidden();
+        assertThat(page.locator("main .content")).isHidden();
     }
 
     @Test
     public void navigation_opens_a_page_and_marks_it_current()
     {
         Page page = browser.login(VIEWER);
-        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Modules")).click();
-        page.waitForURL("**/console/modules");
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Modules"))).isVisible();
-        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Modules");
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Scheduler")).click();
+        page.waitForURL("**/scheduler");
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Scheduler"))).isVisible();
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Scheduler");
     }
 
     // ---- protections ----
@@ -172,10 +218,28 @@ public class ConsoleShellTest
     @Test
     public void console_pages_have_a_strict_content_security_policy()
     {
-        Response response = browser.page().navigate(browser.module().url("console/login"));
-        assertEquals("default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
-            + "frame-ancestors 'self'",
-            response.headerValue("content-security-policy"));
+        String strict = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; "
+            + "form-action 'self'; frame-ancestors 'self'";
+        Response response = browser.page().navigate(browser.module().url("login"));
+        assertEquals(strict, response.headerValue("content-security-policy"));
+
+        // every page the console has, so the security chain's list of console pages cannot fall behind
+        browser.login(VIEWER);
+        for (ConsolePage consolePage : ConsolePage.PAGES)
+        {
+            response = browser.page().navigate(browser.module().url(consolePage.id()));
+            assertEquals(consolePage.id(), 200, response.status());
+            assertEquals(consolePage.id(), strict, response.headerValue("content-security-policy"));
+        }
+    }
+
+    @Test
+    public void the_modules_own_pages_keep_the_script_only_content_security_policy()
+    {
+        browser.login(VIEWER);
+        Response response = browser.page().navigate(browser.module().url("swagger-ui/index.html"));
+        assertEquals(200, response.status());
+        assertEquals("script-src 'self'", response.headerValue("content-security-policy"));
     }
 
     @Test
@@ -183,7 +247,7 @@ public class ConsoleShellTest
     {
         browser.expectConsoleError(error -> error.contains("403"));
         Page page = browser.login(OPERATOR);
-        Object status = page.evaluate("async () => (await fetch('../rest/scheduler/standby', { method: 'POST', "
+        Object status = page.evaluate("async () => (await fetch('rest/scheduler/standby', { method: 'POST', "
             + "headers: { 'X-Requested-With': 'XMLHttpRequest' } })).status");
         assertEquals(403, ((Number) status).intValue());
     }

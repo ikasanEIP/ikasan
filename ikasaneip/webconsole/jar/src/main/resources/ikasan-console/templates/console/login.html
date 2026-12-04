@@ -4,22 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${moduleName != null ? 'Log in · ' + moduleName + ' · Ikasan' : 'Log in · Ikasan'}">Log in · Ikasan</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/console/assets/img/ikasan.svg}">
-    <link rel="stylesheet" th:href="@{/console/assets/vendor/bootstrap/css/bootstrap.min.css}">
-    <link rel="stylesheet" th:href="@{/console/assets/css/console.css}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/assets/img/ikasan.svg}">
+    <link rel="stylesheet" th:href="@{/assets/vendor/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/assets/css/console.css}">
 </head>
 <body class="login-page bg-body-tertiary">
 <main class="login-box card shadow-sm">
     <div class="card-body p-4">
         <h1 class="h3 d-flex align-items-center gap-2 text-ikasan mb-1">
-            <img th:src="@{/console/assets/img/ikasan.svg}" alt="" width="32" height="32"> Ikasan</h1>
+            <img th:src="@{/assets/img/ikasan.svg}" alt="" width="32" height="32"> Ikasan</h1>
         <p class="module-name text-body-secondary mb-3" th:if="${moduleName != null}" th:text="${moduleName}">module</p>
         <p id="login-error" class="alert alert-danger banner banner-error py-2" role="alert" th:if="${param.error != null}">
             The user name or password is wrong.</p>
         <p id="logged-out" class="alert alert-success banner banner-info py-2" role="status" th:if="${param.logout != null}">
             You have logged out.</p>
         <form method="post" th:action="@{/j_spring_security_check}">
-            <input type="hidden" name="ikasan-console" value="">
             <input type="hidden" th:if="${csrfToken != null}" th:name="${csrfParameterName}" th:value="${csrfToken}">
             <div class="mb-3">
                 <label class="form-label" for="username">User name</label>

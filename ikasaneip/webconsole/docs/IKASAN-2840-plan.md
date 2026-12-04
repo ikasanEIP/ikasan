@@ -237,6 +237,31 @@ for each role, and is covered by front-end tests.
 - Redirect the old entry URLs (`/`, `/home.htm`, `/login.jsp`) to the new console. Other `.htm` URLs return 404.
 - Done when: `mvn dependency:tree` for a sample module shows none of the removed artifacts, no `*.jsp` or jQuery file is
   left in the repository, the full CI build and the archetype build pass, and a dependency scan shows the CVEs gone.
+- Done (code): the JSPs, Web Flow definitions, jQuery files, the 7 controllers, `command/*`, `converter/*`,
+  `service/*`, `web/security/*`, `springapp-servlet-boot.xml` and the `messages`/`errors` bundles are deleted.
+  `IkasanWebAutoConfiguration` keeps its name (the builder imports it) and only imports the console configuration.
+- Done (dependencies): the artifacts listed above are gone from the webconsole poms, `ikasan-eip-standalone`,
+  `ikasan-eip-standalone-bom`, the builder and the root pom. `spring-security-access` stays: the REST module uses it.
+  `ikasan-webconsole-boot-war` stays as an artifact with no content (D5), so module poms that list it still build.
+  The builder-pattern sample's dependency tree has none of the removed artifacts.
+- Done (addresses): the console moved from `/console/` to the root of the module's context path, where the JSP
+  console was: `/login`, `/modules`, `/wiretap`, `/system-events`, `/scheduler`, and its files under `/assets/`.
+  The welcome page is gone: a login and `/` go to `/modules`, which shows the module and its flows. Only the four
+  pages are mapped, so the module's other addresses at the root are not taken; the security chain lists the same
+  pages (`WebSecurityConfig.CONSOLE_PAGES`) to give them the strict CSP and to let any logged-in user open them, and
+  a browser test checks every page against it. Other addresses keep `script-src 'self'` and still need a console
+  authority. Old addresses: `/home.htm` needs a login and redirects to `/modules`; `/login.jsp` redirects to
+  `/login` without one; other old addresses return 404. A failed login goes to `/login?error`, a logout to
+  `/login?logout`. The login form no longer sends the `ikasan-console` marker. `/css/**`, `/images/**` and `/js/**`
+  are no longer open without a login (they only served the JSP console).
+- Done (REST API link): the navigation ends with "REST API", which opens springdoc's Swagger UI page in a new tab.
+  It follows `springdoc.swagger-ui.path` and is left out when `springdoc.swagger-ui.enabled=false`.
+- Checked: rest-module (290), webconsole jar (15), builder (255) and browser tests (53) pass, the full build compiles,
+  and the builder-pattern sample starts, lands on `/modules` after login and opens Swagger UI. A Grype scan of the
+  sample jar before and after this phase: the 20 findings in Java libraries (Tomcat, Jackson, log4j-api,
+  commons-lang, jasypt) are unchanged and unrelated; the 16 jQuery 1.4.2 and jQuery UI 1.7.2 advisories are gone; the
+  removed Maven artifacts had none. Not run here: the archetype build (its failsafe plugin is not in the local
+  repository).
 
 ### Phase 8: Documentation and upgrade notes
 - Replace `webconsole/docs/IkasanManagementConsoleGuide.doc` with a Markdown guide.
@@ -253,7 +278,7 @@ for each role, and is covered by front-end tests.
 |---|---|
 | D1 | Thymeleaf with `thymeleaf-spring6`, used only for layout, login and the CSRF meta tag. Phase 5 first checks it runs on Spring 7 / Boot 4; if not, static HTML. |
 | D2 | The read/write/admin levels above. `ReadBlueConsole` loses flow start/stop. |
-| D3 | The new console lives at `/console/`, next to the old one until phase 7. |
+| D3 | The new console lives at `/console/`, next to the old one until phase 7; phase 7 moves it to the root. |
 | D4 | The shared security and transaction configuration moves to `rest/rest-module`. |
 | D5 | The artifact IDs `ikasan-webconsole-jar` and `ikasan-webconsole-boot-war` stay. |
 | D6 | No user management in the new console. |

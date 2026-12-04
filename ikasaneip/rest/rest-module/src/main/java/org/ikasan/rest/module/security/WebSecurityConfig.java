@@ -40,7 +40,6 @@
  */
 package org.ikasan.rest.module.security;
 
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.server.servlet.CookieSameSiteSupplier;
 import org.springframework.context.annotation.Bean;
@@ -52,15 +51,11 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AuthenticationFailureHandler;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
-import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
@@ -82,10 +77,14 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
  * </ul>
  * Access to {@code /rest/**} is decided per endpoint with {@link IkasanRead}, {@link IkasanWrite} and {@link IkasanAdmin}.
  * <p>
- * The browser console under {@value #CONSOLE_PATHS} needs a logged-in user; what each user may see and do is
- * decided by the REST endpoints it calls. Its pages get a stricter Content Security Policy than the old JSP console.
- * The console's login form sends the {@value #CONSOLE_LOGIN_PARAMETER} parameter, so that a login from it, or a
- * failed one, returns to the console rather than to the old JSP pages.
+ * The browser console is at the root of the module's context path: its pages ({@link #CONSOLE_PAGES}) need a
+ * logged-in user; what each user may see and do is decided by the REST endpoints it calls. Its pages, login page and
+ * assets get a strict Content Security Policy; the module's own pages keep {@link #DEFAULT_CONTENT_SECURITY_POLICY}.
+ * Its login page, {@value #LOGIN_PAGE}, is the module's login page; a login goes to {@value #CONSOLE_HOME}, and a
+ * failed login and a logout return to the login page.
+ * <p>
+ * The addresses of the JSP console that it replaced, {@value #OLD_HOME} and {@value #OLD_LOGIN_PAGE}, are redirected
+ * to the console by the console itself; here they only need the right access.
  */
 @Configuration
 @EnableWebSecurity
@@ -95,15 +94,25 @@ public class WebSecurityConfig {
 
     static final String REST_PATHS = "/rest/**";
 
-    static final String CONSOLE_PATHS = "/console/**";
+    /**
+     * The console's pages: the root, which redirects to {@value #CONSOLE_HOME}, and one address per page. They must
+     * match {@code org.ikasan.web.console.ConsolePage.PAGES}; the browser tests check every page against this chain.
+     */
+    static final String[] CONSOLE_PAGES = { "/", "/modules", "/wiretap", "/system-events", "/scheduler" };
 
-    static final String CONSOLE_LOGIN_PAGE = "/console/login";
+    static final String CONSOLE_HOME = "/modules";
 
-    static final String CONSOLE_LOGIN_PARAMETER = "ikasan-console";
+    static final String LOGIN_PAGE = "/login";
+
+    static final String CONSOLE_ASSETS = "/assets/**";
+
+    static final String OLD_HOME = "/home.htm";
+
+    static final String OLD_LOGIN_PAGE = "/login.jsp";
 
     static final String CONTENT_SECURITY_POLICY = "Content-Security-Policy";
 
-    /** The old JSP console has inline styles, so only scripts are restricted. */
+    /** Other responses, such as a module's own pages, may have inline styles, so only scripts are restricted. */
     static final String DEFAULT_CONTENT_SECURITY_POLICY = "script-src 'self'";
 
     /**
@@ -126,18 +135,20 @@ public class WebSecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        additionalUnsecuredEndpoints.addAll(List.of("/login.jsp", "/css/**", "/images/**", "/js/**", REST_PATHS, "/actuator/**",
-            CONSOLE_LOGIN_PAGE, "/console/assets/**"));
+        additionalUnsecuredEndpoints.addAll(List.of(OLD_LOGIN_PAGE, REST_PATHS, "/actuator/**",
+            LOGIN_PAGE, CONSOLE_ASSETS));
         RequestMatcher restRequestWithAuthorizationHeader = request ->
             request.getHeader("Authorization") != null && pathPattern(REST_PATHS).matches(request);
-        RequestMatcher consolePaths = pathPattern(CONSOLE_PATHS);
+        RequestMatcher consolePaths = consolePaths();
         http
             .httpBasic(httpSecurityHttpBasicConfigurer -> {})
             .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry
                 -> authorizationManagerRequestMatcherRegistry
                     .requestMatchers(additionalUnsecuredEndpoints.toArray(new String[additionalUnsecuredEndpoints.size()]))
                     .permitAll()
-                    .requestMatchers(CONSOLE_PATHS)
+                    .requestMatchers(CONSOLE_PAGES)
+                    .authenticated()
+                    .requestMatchers(OLD_HOME)
                     .authenticated()
                     .requestMatchers("/admin/**")
                     .hasAnyAuthority("ALL", "WebServiceAdmin", "WriteBlueConsole")
@@ -145,17 +156,15 @@ public class WebSecurityConfig {
                     .hasAnyAuthority("ALL", "ReadBlueConsole")
                     .anyRequest().authenticated())
             .formLogin(httpSecurityFormLoginConfigurer
-                -> httpSecurityFormLoginConfigurer.loginPage("/login.jsp")
+                -> httpSecurityFormLoginConfigurer.loginPage(LOGIN_PAGE)
                 .loginProcessingUrl("/j_spring_security_check")
                 .usernameParameter("j_username")
                 .passwordParameter("j_password")
-                .successHandler(loginSuccessHandler())
-                .failureHandler(loginFailureHandler())
+                .defaultSuccessUrl(CONSOLE_HOME, true)
+                .failureUrl(LOGIN_PAGE + "?error")
                 .permitAll())
-            .exceptionHandling(exceptionHandlingConfigurer -> exceptionHandlingConfigurer
-                .defaultAuthenticationEntryPointFor(new LoginUrlAuthenticationEntryPoint(CONSOLE_LOGIN_PAGE), consolePaths))
             .logout(httpSecurityLogoutConfigurer -> httpSecurityLogoutConfigurer
-                .logoutSuccessUrl("/")
+                .logoutSuccessUrl(LOGIN_PAGE + "?logout")
                 .logoutUrl("/j_spring_security_logout")
                 .deleteCookies("JSESSIONID"))
             .csrf(httpSecurityCsrfConfigurer
@@ -174,27 +183,15 @@ public class WebSecurityConfig {
         return http.build();
     }
 
-    private static boolean isConsoleLogin(HttpServletRequest request)
-    {
-        return request.getParameter(CONSOLE_LOGIN_PARAMETER) != null;
-    }
-
-    private static AuthenticationSuccessHandler loginSuccessHandler()
-    {
-        SimpleUrlAuthenticationSuccessHandler jspConsole = new SimpleUrlAuthenticationSuccessHandler("/home.htm");
-        jspConsole.setAlwaysUseDefaultTargetUrl(true);
-        SimpleUrlAuthenticationSuccessHandler console = new SimpleUrlAuthenticationSuccessHandler("/console/");
-        console.setAlwaysUseDefaultTargetUrl(true);
-        return (request, response, authentication) -> (isConsoleLogin(request) ? console : jspConsole)
-            .onAuthenticationSuccess(request, response, authentication);
-    }
-
-    private static AuthenticationFailureHandler loginFailureHandler()
-    {
-        AuthenticationFailureHandler jspConsole = new SimpleUrlAuthenticationFailureHandler("/login.jsp?error");
-        AuthenticationFailureHandler console = new SimpleUrlAuthenticationFailureHandler(CONSOLE_LOGIN_PAGE + "?error");
-        return (request, response, exception) -> (isConsoleLogin(request) ? console : jspConsole)
-            .onAuthenticationFailure(request, response, exception);
+    /** The console's pages, login page and assets: the addresses that get the console's Content Security Policy. */
+    static RequestMatcher consolePaths() {
+        List<RequestMatcher> matchers = new ArrayList<>();
+        for (String page : CONSOLE_PAGES) {
+            matchers.add(pathPattern(page));
+        }
+        matchers.add(pathPattern(LOGIN_PAGE));
+        matchers.add(pathPattern(CONSOLE_ASSETS));
+        return new OrRequestMatcher(matchers);
     }
 
     /**

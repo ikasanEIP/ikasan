@@ -40,91 +40,18 @@
  */
 package org.ikasan.web;
 
-import org.ikasan.spec.module.ModuleService;
-import org.ikasan.spec.security.service.UserService;
-import org.ikasan.spec.systemevent.SystemEventService;
-import org.ikasan.spec.wiretap.WiretapService;
 import org.ikasan.web.console.ConsoleConfiguration;
-import org.ikasan.web.controller.*;
-import org.quartz.Scheduler;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
-import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import org.springframework.web.servlet.view.InternalResourceViewResolver;
-import org.springframework.web.servlet.view.JstlView;
 
 /**
- * Spring MVC configuration of the JSP web console: view resolvers and console controllers.
+ * The module's web console: the browser console at the root of its context path, set up by {@link ConsoleConfiguration}.
  * The security services it relies on are in {@code org.ikasan.rest.module.security.IkasanSecurityConfiguration}.
- * It also brings in the new browser console, {@link ConsoleConfiguration}, which runs next to the JSP console.
+ * <p>
+ * Kept under this name because {@code IkasanBaseAutoConfiguration} imports it, and modules may too.
  */
 @Configuration
 @Import(ConsoleConfiguration.class)
-public class IkasanWebAutoConfiguration implements WebMvcConfigurer
+public class IkasanWebAutoConfiguration
 {
-    @Override
-    public void configureViewResolvers(ViewResolverRegistry registry)
-    {
-        InternalResourceViewResolver resolver = new InternalResourceViewResolver();
-        resolver.setPrefix("/WEB-INF/jsp/");
-        resolver.setSuffix(".jsp");
-        resolver.setViewClass(JstlView.class);
-        registry.viewResolver(resolver);
-
-        resolver = new InternalResourceViewResolver();
-        resolver.setPrefix("/WEB-INF/");
-        resolver.setSuffix(".jsp");
-        resolver.setViewClass(JstlView.class);
-        registry.viewResolver(resolver);
-    }
-
-    @Bean public AdminController adminController()
-    {
-        return new AdminController();
-    }
-
-    @Bean public HomeController homeController()
-    {
-        return new HomeController();
-    }
-
-    @Bean
-    @DependsOn("moduleService")
-    public ModulesController modulesController(ModuleService moduleService)
-    {
-        return new ModulesController(moduleService);
-    }
-
-    @Bean
-    @DependsOn("scheduler")
-    public SchedulerController schedulerController(Scheduler scheduler)
-    {
-        return new SchedulerController(scheduler);
-    }
-
-    @Bean
-    @DependsOn("systemEventService")
-    public SystemEventLogController systemEventLogController(SystemEventService systemEventService)
-    {
-        return new SystemEventLogController(systemEventService);
-    }
-
-    @Bean public UsersController usersController(Environment environment, @Qualifier("userService") UserService userService
-        , @Qualifier("dashboardUserService") UserService dashboardUserService)
-    {
-        return new UsersController(userService,dashboardUserService,environment);
-    }
-
-    @Bean
-    @DependsOn({"wiretapService", "moduleService"})
-    public WiretapEventsSearchFormController wiretapEventsSearchFormController(WiretapService wiretapService, ModuleService moduleService)
-    {
-        return new WiretapEventsSearchFormController(wiretapService, moduleService);
-    }
-
 }

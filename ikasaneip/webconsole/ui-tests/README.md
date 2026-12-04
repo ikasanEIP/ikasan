@@ -1,6 +1,6 @@
 # Console browser tests
 
-Browser tests of the module console under `/console/`. They start a test module, log in with a browser and check
+Browser tests of the module console, served at the root of the module's context path. They start a test module, log in with a browser and check
 what each user sees and can do. They use [Playwright for Java](https://playwright.dev/java/) with headless Chromium,
 run from JUnit, so no Node.js toolchain is needed.
 
