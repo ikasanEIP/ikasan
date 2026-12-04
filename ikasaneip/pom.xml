@@ -383,6 +383,7 @@
         <version.org.jasypt.springboot.starter>3.0.3</version.org.jasypt.springboot.starter>
         <version.spring.retry>2.0.13</version.spring.retry>
         <version.thymeleaf>3.1.5.RELEASE</version.thymeleaf>
+        <version.com.microsoft.playwright>1.65.2</version.com.microsoft.playwright>
         <version.maven-invoker>3.1.0</version.maven-invoker>
         <version.maven-model>3.3.9</version.maven-model>
         <version.big.queue>1.0.0</version.big.queue>
@@ -3208,6 +3209,18 @@
                 <groupId>org.thymeleaf</groupId>
                 <artifactId>thymeleaf-spring5</artifactId>
                 <version>${version.thymeleaf}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.thymeleaf</groupId>
+                <artifactId>thymeleaf-spring6</artifactId>
+                <version>${version.thymeleaf}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.microsoft.playwright</groupId>
+                <artifactId>playwright</artifactId>
+                <version>${version.com.microsoft.playwright}</version>
             </dependency>
 
             <dependency>

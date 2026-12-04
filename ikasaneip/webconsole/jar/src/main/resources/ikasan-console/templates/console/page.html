@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{console/layout :: head(${page.title})}"></head>
+<body>
+<header th:replace="~{console/layout :: header(${page.id})}"></header>
+<main class="console-main">
+    <div th:replace="~{console/layout :: messages}"></div>
+    <section class="content" th:attr="data-page=${page.id}">
+        <h1 th:text="${page.title}">Page</h1>
+        <p>This page has not moved to the new console yet.
+            Use <a th:href="@{${page.jspConsolePath}}">the page in the old console</a>.</p>
+    </section>
+</main>
+</body>
+</html>

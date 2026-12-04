@@ -110,7 +110,7 @@ One entry per directory under `ikasaneip/`.
 |---|---|---|---|
 | [rest](rest) | `ikasan-rest` | REST endpoints exposed by each module (`rest-module`) and a client for the dashboard (`rest-dashboard-client`) | [rest-module/readme.md](rest/rest-module/readme.md), [rest-dashboard-client/Readme.md](rest/rest-dashboard-client/Readme.md) |
 | [cli](cli) | `ikasan-cli` | Spring Shell based CLI (`shell`), including H2 migration operations | [shell/jar/Readme.md](cli/shell/jar/Readme.md) |
-| [webconsole](webconsole) | `webconsole` | Web console (`jar`, `boot-war`) | none |
+| [webconsole](webconsole) | `webconsole` | Web console: the JSP console (`jar`, `boot-war`) and the new browser console under `/console/` (`jar`), with its browser tests (`ui-tests`, `webconsole-ui-tests` profile only) | [ui-tests/README.md](webconsole/ui-tests/README.md) |
 
 ## OOTB (out of the box)
 
@@ -158,3 +158,4 @@ The profiles are defined in [pom.xml](pom.xml).
 | `release-sign-artifacts` | no | GPG signing for release deployment |
 
 The `archetype-it` profile is defined separately in [developer/mvn-archetype/pom.xml](developer/mvn-archetype/pom.xml).
+The `webconsole-ui-tests` profile, defined in [webconsole/pom.xml](webconsole/pom.xml), adds the console's browser tests.

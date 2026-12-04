@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{console/layout :: head('Home')}"></head>
+<body>
+<header th:replace="~{console/layout :: header('home')}"></header>
+<main class="console-main">
+    <div th:replace="~{console/layout :: messages}"></div>
+    <section id="welcome" class="content">
+        <h1>Welcome</h1>
+        <p>Choose a page from the navigation.</p>
+        <p class="note">The old console is still available at <a th:href="@{/home.htm}">its usual address</a>
+            until every page has moved here.</p>
+    </section>
+</main>
+</body>
+</html>

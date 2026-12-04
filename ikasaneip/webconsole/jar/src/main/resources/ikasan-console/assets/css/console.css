@@ -1,0 +1,129 @@
+/* Ikasan console. No inline styles are allowed by the Content Security Policy, so all styling lives here. */
+:root {
+    --ikasan-blue: #1f4e79;
+    --ikasan-blue-light: #e8f0f8;
+    --text: #1d2329;
+    --muted: #5b6670;
+    --border: #d4dbe2;
+    --background: #f6f8fa;
+    --error: #a4262c;
+    --error-background: #fdecee;
+    --warning-background: #fff6e0;
+    --info-background: #e8f4ea;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--background);
+}
+
+[hidden] { display: none !important; }
+
+body { margin: 0; }
+
+a { color: var(--ikasan-blue); }
+
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
+
+.console-header {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    padding: 0 1.5rem;
+    height: 3.25rem;
+    background: var(--ikasan-blue);
+    color: #fff;
+}
+
+.console-header a { color: #fff; text-decoration: none; }
+
+.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+
+.brand .module-name { font-weight: 400; opacity: 0.85; }
+.brand .module-name::before { content: "/"; margin-right: 0.5rem; opacity: 0.6; }
+
+.console-nav { display: flex; gap: 0.25rem; flex: 1; }
+
+.console-nav a { padding: 0.4rem 0.75rem; border-radius: 4px; }
+.console-nav a:hover, .console-nav a:focus-visible { background: rgba(255, 255, 255, 0.15); }
+.console-nav a[aria-current="page"] { background: rgba(255, 255, 255, 0.25); }
+
+.user { display: flex; align-items: center; gap: 0.75rem; }
+
+.badge {
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    font-size: 0.8rem;
+}
+
+.link-button {
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 4px;
+    color: #fff;
+    padding: 0.3rem 0.75rem;
+    font: inherit;
+    cursor: pointer;
+}
+.link-button:hover, .link-button:focus-visible { background: rgba(255, 255, 255, 0.15); }
+
+.console-main { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+
+.content {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.25rem 1.5rem;
+}
+
+.content h1 { margin-top: 0; font-size: 1.4rem; }
+
+.note { color: var(--muted); }
+
+.banner { border-radius: 6px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.banner h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.banner p { margin: 0; }
+.banner-error { background: var(--error-background); color: var(--error); border: 1px solid #f1b6bb; }
+.banner-warning { background: var(--warning-background); border: 1px solid #f0d78c; }
+.banner-info { background: var(--info-background); border: 1px solid #b7dcbd; }
+
+/* login page */
+
+.login-page { display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+
+.login-box {
+    width: 20rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.75rem 2rem 2rem;
+}
+
+.login-box h1 { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--ikasan-blue); font-size: 1.5rem; }
+
+.login-box .module-name { margin: 0.25rem 0 1.25rem; color: var(--muted); }
+
+.login-box form { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 1rem; }
+
+.login-box label { font-weight: 500; margin-top: 0.5rem; }
+
+.login-box input {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.login-box input:focus { outline: 2px solid var(--ikasan-blue); outline-offset: -1px; }
+
+.login-box button {
+    margin-top: 1.25rem;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem;
+    border: none;
+    border-radius: 4px;
+    background: var(--ikasan-blue);
+    color: #fff;
+    cursor: pointer;
+}
+.login-box button:hover, .login-box button:focus-visible { background: #173c5e; }

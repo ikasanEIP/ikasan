@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--/* Fragments shared by the console pages. Pages must not add inline scripts or styles: the CSP blocks them. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="ikasan-context-path" th:content="@{/}">
+    <meta name="_csrf" th:content="${csrfToken}">
+    <meta name="_csrf_header" th:content="${csrfHeaderName}">
+    <title th:text="${moduleName != null ? title + ' · ' + moduleName + ' · Ikasan' : title + ' · Ikasan'}">Ikasan</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/console/assets/img/ikasan.svg}">
+    <link rel="stylesheet" th:href="@{/console/assets/css/console.css}">
+    <script type="module" th:src="@{/console/assets/js/app.js}"></script>
+</head>
+<body>
+<header th:fragment="header(current)" class="console-header">
+    <a class="brand" th:href="@{/console/}">
+        <img th:src="@{/console/assets/img/ikasan.svg}" alt="" width="24" height="24">
+        <span>Ikasan</span>
+        <span class="module-name" th:if="${moduleName != null}" th:text="${moduleName}">module</span>
+    </a>
+    <nav class="console-nav" aria-label="Console">
+        <a th:each="p : ${pages}" th:href="@{/console/{id}(id=${p.id})}" th:text="${p.title}"
+           th:attr="data-level=${p.level},aria-current=${p.id == current ? 'page' : null}" hidden>Page</a>
+    </nav>
+    <div class="user">
+        <span id="user-name" class="user-name"></span>
+        <span id="read-only-badge" class="badge" hidden>read only</span>
+        <button id="logout" type="button" class="link-button">Log out</button>
+    </div>
+</header>
+<div th:fragment="messages">
+    <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
+    <section id="no-access" class="banner banner-warning" hidden>
+        <h2>No access</h2>
+        <p>You are logged in, but your account has no access to this console. Ask an administrator for the
+            <code>ReadBlueConsole</code> or <code>WriteBlueConsole</code> authority.</p>
+    </section>
+</div>
+</body>
+</html>
