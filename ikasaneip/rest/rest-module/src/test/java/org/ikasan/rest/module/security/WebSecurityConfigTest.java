@@ -88,6 +88,8 @@ public class WebSecurityConfigTest
 {
     private static final String USER = "admin";
     private static final String PASSWORD = "secret";
+    /** A user with no console authority. */
+    private static final String OTHER_USER = "other";
     private static final String REST = "/rest/securityTest";
     private static final String JSON = "{\"name\":\"value\"}";
 
@@ -289,6 +291,81 @@ public class WebSecurityConfigTest
             .andExpect(redirectedUrl("/login.jsp"));
     }
 
+    // ---- the browser console under /console/ ----
+
+    @Test
+    public void anonymous_console_page_request_is_sent_to_console_login() throws Exception
+    {
+        mockMvc.perform(get("/console/").accept(MediaType.TEXT_HTML))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/console/login"));
+    }
+
+    @Test
+    public void console_login_page_and_assets_do_not_need_login() throws Exception
+    {
+        mockMvc.perform(get("/console/login")).andExpect(status().isOk());
+        mockMvc.perform(get("/console/assets/js/app.js")).andExpect(status().isOk());
+    }
+
+    @Test
+    public void console_pages_need_a_login_but_no_console_authority() throws Exception
+    {
+        // what the user may see is decided by the REST endpoints the page calls
+        MockHttpSession session = login(OTHER_USER, "/console/");
+        mockMvc.perform(get("/console/").session(session)).andExpect(status().isOk());
+        mockMvc.perform(get("/home.htm").session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void login_from_console_returns_to_console() throws Exception
+    {
+        login(USER, "/console/");
+    }
+
+    @Test
+    public void failed_login_from_console_returns_to_console_login() throws Exception
+    {
+        mockMvc.perform(post("/j_spring_security_check").param("ikasan-console", "")
+                .param("j_username", USER).param("j_password", "wrong").with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/console/login?error"));
+    }
+
+    @Test
+    public void failed_login_from_jsp_console_returns_to_jsp_login() throws Exception
+    {
+        mockMvc.perform(post("/j_spring_security_check")
+                .param("j_username", USER).param("j_password", "wrong").with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login.jsp?error"));
+    }
+
+    @Test
+    public void console_pages_get_a_strict_content_security_policy() throws Exception
+    {
+        mockMvc.perform(get("/console/login"))
+            .andExpect(header().string("Content-Security-Policy",
+                "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"));
+    }
+
+    @Test
+    public void other_pages_keep_the_script_only_content_security_policy() throws Exception
+    {
+        mockMvc.perform(get("/public/securityTest"))
+            .andExpect(header().string("Content-Security-Policy", "script-src 'self'"));
+    }
+
+    private MockHttpSession login(String user, String expectedConsoleTarget) throws Exception
+    {
+        MvcResult result = mockMvc.perform(post("/j_spring_security_check").param("ikasan-console", "")
+                .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl(expectedConsoleTarget))
+            .andReturn();
+        return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
     private MockHttpSession login() throws Exception
     {
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
@@ -311,11 +388,13 @@ public class WebSecurityConfigTest
                 @Override
                 public Authentication authenticate(Authentication authentication)
                 {
-                    if (!USER.equals(authentication.getName()) || !PASSWORD.equals(authentication.getCredentials()))
+                    String name = authentication.getName();
+                    if (!(USER.equals(name) || OTHER_USER.equals(name)) || !PASSWORD.equals(authentication.getCredentials()))
                     {
                         throw new BadCredentialsException("bad credentials");
                     }
-                    return new IkasanAuthentication(true, () -> USER, List.of(new SimpleGrantedAuthority("ALL")),
+                    String authority = USER.equals(name) ? "ALL" : "SomeOtherAuthority";
+                    return new IkasanAuthentication(true, () -> name, List.of(new SimpleGrantedAuthority(authority)),
                         (String) authentication.getCredentials(), 0L);
                 }
 
@@ -368,7 +447,8 @@ public class WebSecurityConfigTest
         @ResponseBody
         public String post() { return "ok"; }
 
-        @GetMapping({ "/public/securityTest", "/status", "/status/other" })
+        @GetMapping({ "/public/securityTest", "/status", "/status/other", "/home.htm",
+            "/console/", "/console/login", "/console/assets/js/app.js" })
         @ResponseBody
         public String get() { return "ok"; }
     }

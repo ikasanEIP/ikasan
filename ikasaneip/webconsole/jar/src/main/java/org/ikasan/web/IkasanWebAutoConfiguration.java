@@ -44,12 +44,14 @@ import org.ikasan.spec.module.ModuleService;
 import org.ikasan.spec.security.service.UserService;
 import org.ikasan.spec.systemevent.SystemEventService;
 import org.ikasan.spec.wiretap.WiretapService;
+import org.ikasan.web.console.ConsoleConfiguration;
 import org.ikasan.web.controller.*;
 import org.quartz.Scheduler;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -59,8 +61,10 @@ import org.springframework.web.servlet.view.JstlView;
 /**
  * Spring MVC configuration of the JSP web console: view resolvers and console controllers.
  * The security services it relies on are in {@code org.ikasan.rest.module.security.IkasanSecurityConfiguration}.
+ * It also brings in the new browser console, {@link ConsoleConfiguration}, which runs next to the JSP console.
  */
 @Configuration
+@Import(ConsoleConfiguration.class)
 public class IkasanWebAutoConfiguration implements WebMvcConfigurer
 {
     @Override
