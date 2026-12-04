@@ -136,6 +136,19 @@ Each phase is one commit. Phases 1 to 4 change no UI. Old and new consoles run s
 - Front-end test harness (see "Front-end tests" below) with the first tests: login, logout, wrong password, navigation per role.
 - Done when: a user can log in to the new console, see the navigation for their role, and log out, and the
   front-end tests for that pass.
+- Done: the console is in `webconsole/jar`, package `org.ikasan.web.console`, with templates and assets under
+  `ikasan-console/` on the classpath. `thymeleaf-spring6` 3.1.5 (the version Spring Boot 4.1 uses) is set up by
+  hand and only resolves `console/*` views, so it cannot take over JSP view names. The security chain:
+  `/console/**` needs a login (the REST calls decide what each user sees), anonymous requests go to
+  `/console/login`, the console's login form sends `ikasan-console` so that success and failure return to the
+  console, and `/console/**` gets the CSP `default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';
+  frame-ancestors 'self'` (other pages keep `script-src 'self'`). The four page entries are placeholders that link to
+  the JSP pages until phase 6. Browser tests: `webconsole/ui-tests`, profile `webconsole-ui-tests`, 14 tests.
+  Not added to `.travis.yml`: Chromium needs system libraries the Travis image may lack, and this could not be
+  checked from here.
+- Found: Ikasan refuses a login for a user with no authority at all. `UserService.grantAuthority` adds the
+  authority to the shared `User` role, so the JSP console gives it to every user with that role; user management
+  is not ported (D6), so this is only noted.
 
 ### Phase 6: Migrate the pages
 One commit per area, in this order. Each area adds its front-end tests and is compared in a browser against the old page:
