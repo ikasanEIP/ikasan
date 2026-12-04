@@ -159,11 +159,14 @@ public class SystemEventsPageTest
         Page page = browser.login(OPERATOR);
         page.navigate(browser.module().url("console/modules?flow=" + encode(FLOW_NAME) + "&element=" + encode("Dev Null Producer")));
         waitUntilLoaded(page);
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create trigger")).click();
+        page.onDialog(dialog -> dialog.accept());
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add wiretap before")).click();
+        assertThat(page.locator("#flash-banner")).hasText("Wiretap before Dev Null Producer created.");
         waitUntilLoaded(page);
         page.getByRole(AriaRole.REGION, new Page.GetByRoleOptions().setName("Wiretap triggers"))
             .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName(java.util.regex.Pattern.compile("^Delete")))
             .first().click();
+        assertThat(page.locator("#flash-banner")).hasText("Trigger deleted.");
         waitUntilLoaded(page);
 
         page.navigate(browser.module().url("console/system-events?actor=operator&action=" + encode("Delete Wiretap")));

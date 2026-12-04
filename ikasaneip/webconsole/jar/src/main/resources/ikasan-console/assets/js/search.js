@@ -60,8 +60,9 @@ export function pager(result, params) {
         : `Showing ${Number(result.firstResultIndex) + 1} to ${Number(result.firstResultIndex) + shown} of ${total}`;
     return h('nav', { class: 'pager', 'aria-label': 'Pages' },
         h('span', { class: 'pager-summary', role: 'status' }, summary),
-        page > 0 ? h('a', { href: linkFor(page - 1), rel: 'prev' }, 'Previous') : null,
-        result.lastPage === false ? h('a', { href: linkFor(page + 1), rel: 'next' }, 'Next') : null);
+        page > 0 ? h('a', { class: 'btn btn-sm btn-outline-secondary', href: linkFor(page - 1), rel: 'prev' }, 'Previous') : null,
+        result.lastPage === false
+            ? h('a', { class: 'btn btn-sm btn-outline-secondary', href: linkFor(page + 1), rel: 'next' }, 'Next') : null);
 }
 
 /** "2026-12-04T10:15" or "2026-12-04T10:15:30", from a datetime-local field, with seconds. */

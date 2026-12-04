@@ -346,7 +346,8 @@ public class WebSecurityConfigTest
     {
         mockMvc.perform(get("/console/login"))
             .andExpect(header().string("Content-Security-Policy",
-                "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"));
+                "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+                    + "frame-ancestors 'self'"));
     }
 
     @Test

@@ -3,11 +3,11 @@
 <head th:replace="~{console/layout :: head(${page.title})}"></head>
 <body>
 <header th:replace="~{console/layout :: header(${page.id})}"></header>
-<main class="console-main">
+<main class="console-main container-xl py-4">
     <div th:replace="~{console/layout :: messages}"></div>
     <section class="content" th:attr="data-page=${page.id}">
-        <h1 th:text="${page.title}">Page</h1>
-        <div id="page-body" aria-live="polite"><p class="note">Loading…</p></div>
+        <h1 class="h3 mb-3" th:text="${page.title}">Page</h1>
+        <div id="page-body" aria-live="polite"><p class="note text-body-secondary">Loading…</p></div>
     </section>
 </main>
 <script type="module" th:src="@{/console/assets/js/pages/{id}.js(id=${page.id})}"></script>

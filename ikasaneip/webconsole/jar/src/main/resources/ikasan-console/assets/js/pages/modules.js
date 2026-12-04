@@ -9,10 +9,11 @@
  *   rest/configuration/...                                 configurations, see configuration.js
  *   GET/PUT/DELETE rest/wiretap/trigger(s)                 wiretap triggers (changes need write)
  */
-import { get, put, del, moduleName, showError, clearError } from '../api.js';
+import { get, put, del, moduleName, showError } from '../api.js';
+import { act } from '../actions.js';
 import { consoleUser } from '../user.js';
 import { hasLevel } from '../roles.js';
-import { h, replace, simpleName, details, table, stateLabel, status, setLoaded } from '../dom.js';
+import { h, replace, simpleName, details, table, stateLabel, setLoaded, card, fold, breadcrumbs, field } from '../dom.js';
 import { configurationSection } from '../configuration.js';
 
 const root = document.getElementById('page-body');
@@ -23,16 +24,25 @@ const selectedElement = query.get('element');
 const segment = encodeURIComponent;
 
 const FLOW_ACTIONS = {
-    start: 'Start',
-    startPause: 'Start paused',
-    pause: 'Pause',
-    resume: 'Resume',
-    stop: 'Stop'
+    start: ['Start', 'btn-outline-success', 'started'],
+    startPause: ['Start paused', 'btn-outline-secondary', 'started paused'],
+    pause: ['Pause', 'btn-outline-warning', 'paused'],
+    resume: ['Resume', 'btn-outline-success', 'resumed'],
+    stop: ['Stop', 'btn-outline-danger', 'stopped']
 };
 
 const STARTUP_TYPES = [['MANUAL', 'Manual'], ['AUTOMATIC', 'Automatic'], ['DISABLED', 'Disabled']];
 
-const TRIGGER_JOBS = [['wiretapJob', 'Wiretap (store events)'], ['loggingJob', 'Log (write events to the log)']];
+/** How long a wiretap trigger created here keeps the events it stores: 720 minutes is 12 hours. */
+const DEFAULT_TIME_TO_LIVE = 720;
+
+/** The four triggers a component can have: a log or a wiretap job, before or after it. */
+const TRIGGER_KINDS = [
+    { relationship: 'before', jobType: 'loggingJob', listed: 'LogWiretap', label: 'Log before' },
+    { relationship: 'after', jobType: 'loggingJob', listed: 'LogWiretap', label: 'Log after' },
+    { relationship: 'before', jobType: 'wiretapJob', listed: 'Wiretap', label: 'Wiretap before' },
+    { relationship: 'after', jobType: 'wiretapJob', listed: 'Wiretap', label: 'Wiretap after' }
+];
 
 /** The actions offered for a flow state, as the JSP console offered them. */
 function actionsFor(state) {
@@ -57,12 +67,6 @@ function pageLink(flow, element) {
     }
     const search = params.toString();
     return search ? `?${search}` : window.location.pathname;
-}
-
-function breadcrumbs(...items) {
-    return h('nav', { class: 'breadcrumbs', 'aria-label': 'Breadcrumbs' },
-        h('ol', {}, items.map(([label, href], index) => h('li', {},
-            index === items.length - 1 ? h('span', { 'aria-current': 'page' }, label) : h('a', { href }, label)))));
 }
 
 /**
@@ -103,11 +107,39 @@ function transitionsTo(flow, name) {
 /** Links to the components before or after one, with the route name when a router chooses between them. */
 function componentLinks(flow, transitions, end, other) {
     if (!transitions.length) {
-        return end;
+        return h('span', { class: 'text-body-secondary' }, end);
     }
     return h('ul', { class: 'plain-list' }, transitions.map((transition) => h('li', {},
         transition.name && transition.name !== 'default' ? `${transition.name}: ` : '',
         h('a', { href: pageLink(flow.name, transition[other]) }, transition[other]))));
+}
+
+/** The wiretap triggers on one component of a flow. */
+function triggersOn(triggers, flowName, componentName) {
+    return triggers.filter((trigger) => trigger.moduleName === moduleName && trigger.flowName === flowName
+        && trigger.flowElementName === componentName);
+}
+
+/** The trigger listing names jobs Wiretap and LogWiretap; the create request uses the bean names. */
+const isKind = (trigger, kind) => String(trigger.relationship).toLowerCase() === kind.relationship
+    && trigger.jobType === kind.listed;
+
+/** Triggers in the order of TRIGGER_KINDS: log before, log after, wiretap before, wiretap after. */
+function inKindOrder(triggers) {
+    return TRIGGER_KINDS.flatMap((kind) => triggers.filter((trigger) => isKind(trigger, kind)))
+        .concat(triggers.filter((trigger) => !TRIGGER_KINDS.some((kind) => isKind(trigger, kind))));
+}
+
+const JOB_NAMES = { Wiretap: 'wiretap', LogWiretap: 'log', wiretapJob: 'wiretap', loggingJob: 'log' };
+
+/** Small labels such as "before: wiretap", one for each trigger, or nothing. */
+function triggerBadges(triggers) {
+    if (!triggers.length) {
+        return null;
+    }
+    return h('span', { class: 'd-inline-flex flex-wrap gap-1' }, inKindOrder(triggers).map((trigger) =>
+        h('span', { class: 'badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle wiretap-badge' },
+            `${String(trigger.relationship).toLowerCase()}: ${JOB_NAMES[trigger.jobType] || trigger.jobType}`)));
 }
 
 async function loadModule() {
@@ -119,42 +151,23 @@ async function loadModule() {
     return { metadata, states };
 }
 
-/**
- * Runs an action that changes the module, then shows the page again. The page is marked as loading before the
- * request is sent, so that nothing can be clicked twice while it runs. When a form is refused, the form keeps what
- * the user entered (keepFormOnError) instead of being shown again from the module.
- */
-async function act(user, operation, { successMessage, keepFormOnError = false } = {}) {
-    setLoaded(root, false);
-    clearError();
-    let message;
-    try {
-        await operation();
-        message = successMessage;
-    } catch (error) {
-        showError(error);
-        if (keepFormOnError) {
-            setLoaded(root, true);
-            return;
-        }
-    }
-    await render(user, message);
+async function loadTriggers() {
+    const triggers = await get('rest/wiretap/triggers');
+    return Array.isArray(triggers) ? triggers : [];
 }
 
 function flowActions(flowName, state, canWrite, user) {
     if (!canWrite) {
         return null;
     }
-    return h('div', { class: 'button-group', role: 'group', 'aria-label': `Control ${flowName}` },
+    return h('div', { class: 'btn-group btn-group-sm button-group', role: 'group', 'aria-label': `Control ${flowName}` },
         actionsFor(state).map((action) => h('button', {
             type: 'button',
-            class: 'button small',
+            class: `btn ${FLOW_ACTIONS[action][1]}`,
             'data-action': action,
-            onclick: (event) => {
-                event.currentTarget.disabled = true;
-                return act(user, () => put('rest/moduleControl', { moduleName, flowName, action }));
-            }
-        }, FLOW_ACTIONS[action])));
+            onclick: () => act(() => put('rest/moduleControl', { moduleName, flowName, action }),
+                { successMessage: `${flowName} ${FLOW_ACTIONS[action][2]}.` })
+        }, FLOW_ACTIONS[action][0])));
 }
 
 // ---- module view ----
@@ -165,16 +178,17 @@ async function activationPanel(user) {
     }
     const activated = String(await get(`rest/moduleControl/isActivated/${segment(moduleName)}`)).trim() === 'activated';
     const action = activated ? 'deactivate' : 'activate';
-    return h('div', { class: 'activation' },
+    return h('div', { class: 'activation d-flex flex-wrap align-items-center gap-3 mt-3 pt-3 border-top' },
         h('span', {}, 'The module is ', h('strong', {}, activated ? 'activated' : 'deactivated'), '.'),
         h('button', {
             type: 'button',
-            class: `button small${activated ? ' danger' : ''}`,
+            class: `btn btn-sm ${activated ? 'btn-outline-danger' : 'btn-outline-success'}`,
             onclick: () => {
                 if (activated && !window.confirm('Deactivate the module? Its flows stop until it is activated again.')) {
                     return null;
                 }
-                return act(user, () => put('rest/moduleControl/activator', { action }));
+                return act(() => put('rest/moduleControl/activator', { action }),
+                    { successMessage: `The module is ${activated ? 'deactivated' : 'activated'}.` });
             }
         }, activated ? 'Deactivate' : 'Activate'));
 }
@@ -191,19 +205,17 @@ async function moduleView(user) {
     ].filter((cell) => cell !== null));
     const headings = ['Flow', 'Consumer', 'State', 'Startup'].concat(canWrite ? ['Actions'] : []);
     return [
-        h('section', { class: 'panel', 'aria-label': 'Module' },
-            h('h2', {}, metadata.name),
+        card({ label: 'Module', title: metadata.name },
             details([
                 ['Description', metadata.description],
                 ['Version', metadata.version],
                 ['Ikasan version', metadata.ikasanVersion]
             ]),
             await activationPanel(user)),
-        h('section', { class: 'panel', 'aria-label': 'Flows' },
-            h('h2', {}, 'Flows'),
+        card({ label: 'Flows', title: 'Flows' },
             table(headings, rows, 'This module has no flows.', { id: 'flows' })),
         metadata.configuredResourceId
-            ? configurationSection('Module configuration', 'rest/configuration/module', canWrite)
+            ? configurationSection('Module configuration', 'rest/configuration/module', canWrite, { folded: true })
             : null
     ];
 }
@@ -221,179 +233,188 @@ function startupForm(flow, canWrite, user) {
         STARTUP_TYPES.map(([value, label]) =>
             h('option', { value, selected: value === (flow.flowStartupType || 'MANUAL') }, label)));
     const comment = h('input', { id: 'startup-comment', name: 'comment', type: 'text',
-        value: flow.flowStartupComment ?? '', 'aria-describedby': 'startup-comment-hint' });
-    const formStatus = status('');
+        value: flow.flowStartupComment ?? '' });
     return h('form', {
-        class: 'inline-form',
+        class: 'row g-3 align-items-start',
         onsubmit: (event) => {
             event.preventDefault();
-            return act(user, () => put('rest/moduleControl/startupMode', {
+            return act(() => put('rest/moduleControl/startupMode', {
                 moduleName, flowName: flow.name, startupType: type.value, comment: comment.value
-            }), { successMessage: 'Saved.', keepFormOnError: true });
+            }), { successMessage: 'Startup type saved.', section: 'Startup type' });
         }
     },
-        h('div', { class: 'field' }, h('label', { for: type.id }, 'Startup type'), type),
-        h('div', { class: 'field grow' }, h('label', { for: comment.id }, 'Comment'), comment,
-            h('span', { id: 'startup-comment-hint', class: 'hint' }, 'Needed when the startup type is Disabled.')),
-        h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'button primary' }, 'Save'), formStatus));
+        h('div', { class: 'col-sm-4 col-lg-3' }, field(type.id, 'Startup type', type, null, 'mb-0')),
+        h('div', { class: 'col-sm-8 col-lg-6' },
+            field(comment.id, 'Comment', comment, 'Needed when the startup type is Disabled.', 'mb-0')),
+        h('div', { class: 'col-12 actions d-flex align-items-center gap-2' },
+            h('button', { type: 'submit', class: 'btn btn-primary' }, 'Save')));
 }
 
-async function flowView(user, message) {
+async function flowView(user) {
     const canWrite = hasLevel(user, 'write');
-    const { metadata, states } = await loadModule();
+    const [{ metadata, states }, triggers] = await Promise.all([loadModule(), loadTriggers()]);
     const flow = metadata.flows.find((candidate) => candidate.name === selectedFlow);
     if (!flow) {
         return [breadcrumbs(['Modules', pageLink()], [selectedFlow]),
-            h('p', { class: 'banner banner-warning' }, `There is no flow called ${selectedFlow}.`)];
+            h('p', { class: 'alert alert-warning banner banner-warning' }, `There is no flow called ${selectedFlow}.`)];
     }
     const state = states.get(flow.name);
+    const startupType = (flow.flowStartupType || 'MANUAL').toLowerCase();
     const startup = startupForm(flow, canWrite, user);
-    if (message) {
-        const formStatus = startup.querySelector('.form-status');
-        if (formStatus) {
-            formStatus.textContent = message;
-        }
-    }
+    const startupSection = fold({ label: 'Startup type', title: 'Startup type', summaryValue: startupType }, startup);
     const rows = orderedElements(flow).map((element, index) => [
         String(index + 1),
-        h('a', { href: pageLink(flow.name, element.componentName) }, element.componentName),
+        h('a', { href: pageLink(flow.name, element.componentName), title: element.implementingClass },
+            element.componentName),
         simpleName(element.componentType),
-        h('span', { title: element.implementingClass }, implementationName(element.implementingClass)),
         componentLinks(flow, transitionsFrom(flow, element.componentName), 'end of flow', 'to'),
+        triggerBadges(triggersOn(triggers, flow.name, element.componentName)) || '',
         element.configurable ? 'yes' : 'no'
     ]);
     return [
         breadcrumbs(['Modules', pageLink()], [flow.name]),
-        h('section', { class: 'panel', 'aria-label': 'Flow' },
-            h('h2', {}, flow.name),
-            flow.description ? h('p', {}, flow.description) : null,
-            h('div', { class: 'flow-state' }, stateLabel(state),
-                flowActions(flow.name, state, canWrite, user)),
-            startup),
-        h('section', { class: 'panel', 'aria-label': 'Components' },
-            h('h2', {}, 'Components'),
-            h('p', { class: 'note' }, 'In the order events pass through them, starting with the consumer. '
-                + 'Open a component to see its configuration and its invoker configuration.'),
-            table(['Step', 'Component', 'Type', 'Implementation', 'Next', 'Own configuration'], rows,
+        card({ label: 'Flow', title: flow.name, headerExtra: stateLabel(state) },
+            flow.description ? h('p', { class: 'text-body-secondary' }, flow.description) : null,
+            flowActions(flow.name, state, canWrite, user)
+                || h('p', { class: 'mb-0 text-body-secondary' }, `Starts ${startupType === 'automatic'
+                    ? 'automatically with the module' : startupType === 'disabled' ? 'never: it is disabled' : 'when a user starts it'}.`)),
+        startupSection,
+        card({ label: 'Components', title: 'Components' },
+            h('p', { class: 'note text-body-secondary small' }, 'In the order events pass through them, starting with the '
+                + 'consumer. Open a component to see where it sits in the flow, its wiretaps and its configuration.'),
+            table(['Step', 'Component', 'Type', 'Next', 'Wiretap', 'Own configuration'], rows,
                 'This flow has no components.', { id: 'flow-elements' })),
         configurationSection('Flow configuration',
-            `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/flow`, canWrite)
+            `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/flow`, canWrite, { folded: true })
     ];
 }
 
 // ---- component view ----
 
-/** The invoker configuration: how the flow calls the component. Every component has one. */
-function invokerSection(componentPath, canWrite) {
-    const section = configurationSection('Invoker configuration', `${componentPath}/invoker`, canWrite);
-    section.querySelector('h2').after(h('p', { class: 'note' },
-        'How the flow calls this component. It is set for each component, whether or not the component has a configuration of its own.'));
-    return section;
-}
+const JOB_LABELS = { Wiretap: 'Wiretap: stores events', LogWiretap: 'Log: writes events to the log' };
 
-function triggerPanel(flow, element, triggers, canWrite, user) {
-    const mine = triggers.filter((trigger) =>
-        trigger.moduleName === moduleName && trigger.flowName === flow.name
-        && trigger.flowElementName === element.componentName);
-    const rows = mine.map((trigger) => [
-        String(trigger.relationship).toLowerCase(),
-        trigger.jobType,
-        trigger.timeToLive ? `${trigger.timeToLive} min` : '',
-        canWrite ? h('button', {
-            type: 'button',
-            class: 'button small danger',
-            'aria-label': `Delete ${String(trigger.relationship).toLowerCase()} trigger ${trigger.id}`,
-            onclick: () => act(user, () => del(`rest/wiretap/trigger/${segment(trigger.id)}`))
-        }, 'Delete') : null
-    ].filter((cell) => cell !== null));
 
-    const panel = h('section', { class: 'panel', 'aria-label': 'Wiretap triggers' },
-        h('h2', {}, 'Wiretap triggers'),
-        table(['When', 'Job', 'Time to live'].concat(canWrite ? ['Actions'] : []), rows, 'There are no triggers on this component.', { id: 'triggers' }));
+/**
+ * The component's triggers, from GET rest/wiretap/triggers, and for write-level users one button for each of the
+ * four triggers it may have that it does not have yet. Wiretap triggers keep events for
+ * DEFAULT_TIME_TO_LIVE minutes; log triggers need nothing more.
+ */
+function triggerPanel(flow, element, mine, canWrite) {
+    const rows = inKindOrder(mine).map((trigger) => {
+        const when = String(trigger.relationship).toLowerCase();
+        const job = JOB_NAMES[trigger.jobType] || trigger.jobType;
+        return [
+            `${when === 'before' ? 'Before' : 'After'} the component`,
+            JOB_LABELS[trigger.jobType] || trigger.jobType,
+            trigger.timeToLive ? `${trigger.timeToLive} min` : '',
+            canWrite ? h('button', {
+                type: 'button',
+                class: 'btn btn-sm btn-outline-danger',
+                'aria-label': `Delete ${job} trigger ${when} the component`,
+                onclick: () => {
+                    if (!window.confirm(`Delete the ${job} trigger ${when} ${element.componentName}?`)) {
+                        return null;
+                    }
+                    return act(() => del(`rest/wiretap/trigger/${segment(trigger.id)}`),
+                        { successMessage: 'Trigger deleted.', section: 'Wiretap triggers' });
+                }
+            }, 'Delete') : null
+        ].filter((cell) => cell !== null);
+    });
 
-    if (canWrite) {
-        const relationship = h('select', { id: 'trigger-relationship' },
-            h('option', { value: 'before' }, 'Before the component'),
-            h('option', { value: 'after' }, 'After the component'));
-        const job = h('select', { id: 'trigger-job' },
-            TRIGGER_JOBS.map(([value, label]) => h('option', { value }, label)));
-        const timeToLive = h('input', { id: 'trigger-ttl', type: 'number', min: '1', step: '1', value: '60' });
-        const ttlField = h('div', { class: 'field' }, h('label', { for: timeToLive.id }, 'Time to live (minutes)'), timeToLive);
-        job.addEventListener('change', () => { ttlField.hidden = job.value !== 'wiretapJob'; });
-        panel.append(h('form', {
-            class: 'inline-form',
-            'aria-label': 'Create trigger',
-            onsubmit: (event) => {
-                event.preventDefault();
-                return act(user, () => put('rest/wiretap/trigger', {
-                    moduleName,
-                    flowName: flow.name,
-                    flowElementName: element.componentName,
-                    relationship: relationship.value,
-                    jobType: job.value,
-                    timeToLive: job.value === 'wiretapJob' ? timeToLive.value : null
-                }), { keepFormOnError: true });
-            }
-        },
-            h('div', { class: 'field' }, h('label', { for: relationship.id }, 'When'), relationship),
-            h('div', { class: 'field' }, h('label', { for: job.id }, 'Job'), job),
-            ttlField,
-            h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'button primary' }, 'Create trigger'))));
-    }
-    return panel;
+    const create = (kind) => act(() => put('rest/wiretap/trigger', {
+        moduleName,
+        flowName: flow.name,
+        flowElementName: element.componentName,
+        relationship: kind.relationship,
+        jobType: kind.jobType,
+        timeToLive: kind.jobType === 'wiretapJob' ? String(DEFAULT_TIME_TO_LIVE) : null
+    }), { successMessage: `${kind.label} ${element.componentName} created.`, section: 'Wiretap triggers' });
+
+    // The REST API would create a second trigger of the same kind in the same place; the console offers only the
+    // kinds the component does not have yet.
+    const missing = TRIGGER_KINDS.filter((kind) => !mine.some((trigger) => isKind(trigger, kind)));
+    const buttons = canWrite ? h('div', { class: 'add-triggers mt-3' },
+        missing.length
+            ? h('div', { class: 'd-flex flex-wrap gap-2', role: 'group', 'aria-label': 'Add a trigger' },
+                missing.map((kind) => h('button', {
+                    type: 'button',
+                    class: `btn btn-sm ${kind.jobType === 'wiretapJob' ? 'btn-outline-primary' : 'btn-outline-secondary'}`,
+                    onclick: () => create(kind)
+                }, `Add ${kind.label.toLowerCase()}`)))
+            : h('p', { class: 'note text-body-secondary mb-1' }, 'All four triggers are set up on this component.'),
+        h('p', { class: 'form-text mb-0' }, 'A component can have one of each: a log trigger before and after it, and a '
+            + 'wiretap trigger before and after it. A log trigger writes each event to the module log. A wiretap trigger '
+            + `stores each event for ${DEFAULT_TIME_TO_LIVE} minutes (12 hours), to be found under Wiretap events.`))
+        : null;
+
+    return card({ label: 'Wiretap triggers', title: 'Wiretap triggers', id: 'wiretap-triggers' },
+        table(['Location', 'Type', 'Time to live'].concat(canWrite ? ['Actions'] : []), rows,
+            'There are no triggers on this component.', { id: 'triggers' }),
+        buttons);
 }
 
 async function elementView(user) {
     const canWrite = hasLevel(user, 'write');
-    const [{ metadata }, triggers] = await Promise.all([loadModule(), get('rest/wiretap/triggers')]);
+    const [{ metadata }, triggers] = await Promise.all([loadModule(), loadTriggers()]);
     const flow = metadata.flows.find((candidate) => candidate.name === selectedFlow);
     const element = flow && flow.flowElements.find((candidate) => candidate.componentName === selectedElement);
     if (!element) {
         return [breadcrumbs(['Modules', pageLink()], [selectedFlow, pageLink(selectedFlow)], [selectedElement]),
-            h('p', { class: 'banner banner-warning' }, `There is no component called ${selectedElement} in this flow.`)];
+            h('p', { class: 'alert alert-warning banner banner-warning' },
+                `There is no component called ${selectedElement} in this flow.`)];
     }
     const componentPath = `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/${segment(element.componentName)}`;
+    const mine = triggersOn(triggers, flow.name, element.componentName);
     return [
         breadcrumbs(['Modules', pageLink()], [flow.name, pageLink(flow.name)], [element.componentName]),
-        h('section', { class: 'panel', 'aria-label': 'Component' },
-            h('h2', {}, element.componentName),
-            details([
-                ['Step', `${orderedElements(flow).indexOf(element) + 1} of ${flow.flowElements.length}`],
-                ['Type', simpleName(element.componentType)],
-                ['Implementation', h('code', {}, element.implementingClass)],
-                ['Description', element.description],
-                ['Previous', componentLinks(flow, transitionsTo(flow, element.componentName),
-                    'nothing: this is the consumer', 'from')],
-                ['Next', componentLinks(flow, transitionsFrom(flow, element.componentName),
-                    'nothing: this is the last component', 'to')]
-            ])),
+        card({ label: 'Component', title: element.componentName,
+            headerExtra: h('span', { class: 'badge text-bg-light border' }, simpleName(element.componentType)) },
+            h('div', { class: 'row g-3' },
+                h('div', { class: 'col-lg-6' }, details([
+                    ['Step', `${orderedElements(flow).indexOf(element) + 1} of ${flow.flowElements.length}`],
+                    ['Implementation', h('code', {}, implementationName(element.implementingClass) === 'lambda'
+                        ? 'lambda' : element.implementingClass)],
+                    ['Description', element.description]
+                ])),
+                h('div', { class: 'col-lg-6' }, details([
+                    ['Previous', componentLinks(flow, transitionsTo(flow, element.componentName),
+                        'nothing: this is the consumer', 'from')],
+                    ['Next', componentLinks(flow, transitionsFrom(flow, element.componentName),
+                        'nothing: this is the last component', 'to')],
+                    ['Wiretap', mine.length
+                        ? h('a', { href: '#wiretap-triggers', class: 'text-decoration-none' }, triggerBadges(mine))
+                        : h('span', { class: 'text-body-secondary' }, 'none')]
+                ])))),
+        configurationSection('Invoker configuration', `${componentPath}/invoker`, canWrite, {
+            folded: true,
+            note: 'How the flow calls this component. Every component has one, whether or not it has a configuration of its own.'
+        }),
         element.configurable
             ? configurationSection('Component configuration', componentPath, canWrite)
-            : h('section', { class: 'panel', 'aria-label': 'Component configuration' },
-                h('h2', {}, 'Component configuration'),
-                h('p', { class: 'note' }, 'This component has no configuration of its own.')),
-        invokerSection(componentPath, canWrite),
-        triggerPanel(flow, element, Array.isArray(triggers) ? triggers : [], canWrite, user)
+            : card({ label: 'Component configuration', title: 'Component configuration' },
+                h('p', { class: 'note text-body-secondary mb-0' }, 'This component has no configuration of its own.')),
+        triggerPanel(flow, element, mine, canWrite)
     ];
 }
 
 // ---- page ----
 
-async function render(user, message) {
+async function render(user) {
     setLoaded(root, false);
     try {
         let content;
         if (selectedFlow && selectedElement) {
             content = await elementView(user);
         } else if (selectedFlow) {
-            content = await flowView(user, message);
+            content = await flowView(user);
         } else {
             content = await moduleView(user);
         }
         replace(root, content);
         await Promise.all([...root.querySelectorAll('section')].map((section) => section.loaded).filter(Boolean));
     } catch (error) {
-        replace(root, h('p', { class: 'note' }, 'The module could not be loaded.'));
+        replace(root, h('p', { class: 'note text-body-secondary' }, 'The module could not be loaded.'));
         showError(error);
     } finally {
         setLoaded(root, true);
