@@ -176,9 +176,10 @@
 							<c:param name="flowElementName" value="${flowElementName}"/>
 							<c:param name="triggerId" value="${trigger.id}"/>
 						</c:url>
-						<a href="<c:out value="${deleteTriggerLink}" escapeXml="true" />">
-							Delete
-						</a>
+						<form action="<c:out value="${deleteTriggerLink}" escapeXml="true" />" method="post">
+							<input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+							<input type="submit" value="Delete" class="controlButton"/>
+						</form>
 					</c:if>
 				</td>
 			</tr>
@@ -243,9 +244,10 @@
 							<c:param name="flowElementName" value="${flowElementName}"/>
 							<c:param name="triggerId" value="${trigger.id}"/>
 						</c:url>
-						<a href="<c:out value="${deleteTriggerLink}" escapeXml="true" />">
-							Delete
-						</a>
+						<form action="<c:out value="${deleteTriggerLink}" escapeXml="true" />" method="post">
+							<input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
+							<input type="submit" value="Delete" class="controlButton"/>
+						</form>
 					</c:if>
 				</td>
 			</tr>

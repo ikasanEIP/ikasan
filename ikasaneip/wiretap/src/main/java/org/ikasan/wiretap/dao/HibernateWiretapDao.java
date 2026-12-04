@@ -170,6 +170,10 @@ public class HibernateWiretapDao implements WiretapDao<Long>
     @Override
     public WiretapEvent findById(final Long identifier) {
         WiretapFlowEvent wiretapEvent = this.entityManager.find(WiretapFlowEvent.class, identifier);
+        if (wiretapEvent == null)
+        {
+            return null;
+        }
 
         Query query = this.entityManager.createQuery(WIRETAP_IDS_FOR_GROUPED_EVENT_ID);
         query.setParameter(EVENT_ID, wiretapEvent.getEventId());

@@ -484,5 +484,23 @@ public class InDoubtTransactionsApplicationTest
         Mockito.verifyNoMoreInteractions(this.inDoubtTransactionService);
     }
 
+    // ---- authorisation levels: read, write, admin ----
 
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_cannot_commit_in_doubt_transaction() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc,
+            MockMvcRequestBuilders.put("/rest/transaction/inDoubt/commit/TRANS_1"));
+        Mockito.verifyNoInteractions(inDoubtTransactionService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ALL")
+    public void all_user_can_commit_in_doubt_transaction() throws Exception
+    {
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.put("/rest/transaction/inDoubt/commit/TRANS_1")).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(inDoubtTransactionService).commitInDoubtTransaction("TRANS_1");
+    }
 }

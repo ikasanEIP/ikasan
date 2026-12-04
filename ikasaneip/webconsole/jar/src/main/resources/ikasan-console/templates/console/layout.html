@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!--/* Fragments shared by the console pages. Pages must not add inline scripts or styles: the CSP blocks them. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="ikasan-context-path" th:content="@{/}">
+    <meta name="ikasan-module" th:content="${moduleName}">
+    <meta name="_csrf" th:content="${csrfToken}">
+    <meta name="_csrf_header" th:content="${csrfHeaderName}">
+    <title th:text="${moduleName != null ? title + ' · ' + moduleName + ' · Ikasan' : title + ' · Ikasan'}">Ikasan</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/console/assets/img/ikasan.svg}">
+    <link rel="stylesheet" th:href="@{/console/assets/vendor/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/console/assets/css/console.css}">
+    <script defer th:src="@{/console/assets/vendor/bootstrap/js/bootstrap.bundle.min.js}"></script>
+    <script type="module" th:src="@{/console/assets/js/app.js}"></script>
+</head>
+<body>
+<header th:fragment="header(current)" class="console-header">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-ikasan" aria-label="Main">
+        <div class="container-xl">
+            <a class="navbar-brand brand d-flex align-items-center gap-2" th:href="@{/console/}">
+                <img th:src="@{/console/assets/img/ikasan.svg}" alt="" width="24" height="24">
+                <span class="fw-semibold">Ikasan</span>
+                <span class="module-name" th:if="${moduleName != null}" th:text="${moduleName}">module</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#console-navbar"
+                    aria-controls="console-navbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="console-navbar">
+                <div class="navbar-nav console-nav me-auto" role="navigation" aria-label="Console">
+                    <a th:each="p : ${pages}" class="nav-link" th:classappend="${p.id == current ? 'active' : ''}"
+                       th:href="@{/console/{id}(id=${p.id})}" th:text="${p.title}"
+                       th:attr="data-level=${p.level},aria-current=${p.id == current ? 'page' : null}" hidden>Page</a>
+                </div>
+                <div class="user d-flex align-items-center gap-2 py-2 py-lg-0">
+                    <span id="user-name" class="user-name navbar-text"></span>
+                    <span id="read-only-badge" class="badge rounded-pill text-bg-light" hidden>read only</span>
+                    <button id="logout" type="button" class="btn btn-sm btn-outline-light">Log out</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+</header>
+<div th:fragment="messages">
+    <div id="flash-banner" class="alert alert-success" role="status" hidden></div>
+    <div id="error-banner" class="alert alert-danger banner banner-error" role="alert" hidden></div>
+    <section id="no-access" class="alert alert-warning banner banner-warning" hidden>
+        <h2 class="h5">No access</h2>
+        <p class="mb-0">You are logged in, but your account has no access to this console. Ask an administrator for the
+            <code>ReadBlueConsole</code> or <code>WriteBlueConsole</code> authority.</p>
+    </section>
+</div>
+</body>
+</html>

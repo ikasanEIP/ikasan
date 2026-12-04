@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -47,7 +47,7 @@ public class InDoubtTransactionsApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/all",
                     produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity getAllInDoubtTransactions()
     {
         try {
@@ -74,7 +74,7 @@ public class InDoubtTransactionsApplication
     @RequestMapping(method = RequestMethod.GET,
         value = "/get/{transactionName}",
         produces = { "application/json" })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity getInDoubtTransaction(@PathVariable("transactionName") String transactionName)
     {
         try {
@@ -104,7 +104,7 @@ public class InDoubtTransactionsApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/commit/{transactionName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity commitTransaction(@PathVariable("transactionName") String transactionName) {
         try {
             this.inDoubtTransactionService.commitInDoubtTransaction(transactionName);
@@ -130,7 +130,7 @@ public class InDoubtTransactionsApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/commitAll")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity commitAllTransactions() {
         try {
             this.inDoubtTransactionService.commitAllInDoubtTransactions();
@@ -154,7 +154,7 @@ public class InDoubtTransactionsApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/rollback/{transactionName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity rollbackTransaction(@PathVariable("transactionName") String transactionName) {
         try {
             this.inDoubtTransactionService.rollbackInDoubtTransaction(transactionName);
@@ -180,7 +180,7 @@ public class InDoubtTransactionsApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/rollbackAll")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity rollbackAllTransactions() {
         try {
             this.inDoubtTransactionService.rollbackAllInDoubtTransactions();

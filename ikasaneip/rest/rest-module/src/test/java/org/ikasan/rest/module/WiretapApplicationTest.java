@@ -17,6 +17,8 @@ import org.junit.internal.matchers.ThrowableCauseMatcher;
 import org.junit.rules.ExpectedException;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -33,8 +35,10 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
@@ -244,5 +248,94 @@ public class WiretapApplicationTest
     {
         TriggerDto dto = new TriggerDto("testModule", "testFlow", "component", "after", "wiretap", "100" );
         return mapper.writeValueAsString(dto);
+    }
+
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_get_triggers() throws Exception
+    {
+        Mockito.when(jobAwareFlowEventListener.getTriggers()).thenReturn(new ArrayList<>());
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/wiretap/triggers")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_delete_trigger() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.delete("/rest/wiretap/trigger/1202/user"));
+        Mockito.verifyNoInteractions(jobAwareFlowEventListener, systemEventService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_delete_trigger() throws Exception
+    {
+        Mockito.when(jobAwareFlowEventListener.getTrigger(1202l))
+            .thenReturn(new TriggerImpl("testModule", "testFlow", "after", "test"));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.delete("/rest/wiretap/trigger/1202/user")).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(jobAwareFlowEventListener).deleteDynamicTrigger(1202l);
+    }
+
+    // ---- single event lookup ----
+
+    private void moduleNamed(String name)
+    {
+        org.ikasan.spec.module.Module module = Mockito.mock(org.ikasan.spec.module.Module.class);
+        Mockito.when(module.getName()).thenReturn(name);
+        Mockito.when(moduleService.getModules()).thenReturn(List.of(module));
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_get_one_event_with_payload() throws Exception
+    {
+        moduleNamed("testModule");
+        Mockito.when(wiretapService.getWiretapEvent(42L)).thenReturn(new org.ikasan.wiretap.model.WiretapFlowEvent(
+            "testModule", "testFlow", "testComponent", "event-1", null, 1000L, "<payload/>", 2000L));
+
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/wiretap/event/42")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        JSONAssert.assertEquals("""
+            {"moduleName":"testModule","flowName":"testFlow","componentName":"testComponent",
+             "eventId":"event-1","event":"<payload/>"}""",
+            result.getResponse().getContentAsString(), JSONCompareMode.LENIENT);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void missing_event_is_not_found() throws Exception
+    {
+        moduleNamed("testModule");
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/wiretap/event/42")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(404, result.getResponse().getStatus());
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void event_of_another_module_is_not_found() throws Exception
+    {
+        moduleNamed("testModule");
+        Mockito.when(wiretapService.getWiretapEvent(42L)).thenReturn(new org.ikasan.wiretap.model.WiretapFlowEvent(
+            "otherModule", "testFlow", "testComponent", "event-1", null, 1000L, "<payload/>", 2000L));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/wiretap/event/42")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(404, result.getResponse().getStatus());
+        assertEquals(-1, result.getResponse().getContentAsString().indexOf("payload"));
+    }
+
+    @Test
+    @WithMockUser(authorities = "UnknownAuthority")
+    public void user_without_console_authority_cannot_get_event() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.get("/rest/wiretap/event/42"));
+        Mockito.verifyNoInteractions(wiretapService);
     }
 }

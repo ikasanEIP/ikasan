@@ -56,4 +56,14 @@
        <module>boot-war</module>
     </modules>
 
+    <profiles>
+        <!-- Browser tests of the console. Playwright downloads Chromium on the first run, so they are not in the default build. -->
+        <profile>
+            <id>webconsole-ui-tests</id>
+            <modules>
+                <module>ui-tests</module>
+            </modules>
+        </profile>
+    </profiles>
+
 </project>
