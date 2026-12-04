@@ -164,6 +164,10 @@ for each role, and is covered by front-end tests.
   JSON), and wiretap triggers. Module activation is shown to admin-level users only, because `/activator` is admin
   level. Pages that have moved run `assets/js/pages/{id}.js` from the shared page template. The header now wraps on
   narrow screens. Browser tests: `ModulesPageTest`, 15 tests.
+- Done (1, follow-up): the flow page lists its components by step, from the consumer, each router route in full
+  before the next, with what comes next. Each component's page shows its step, the components before and after it,
+  its own configuration and its invoker configuration. The browser test module has a second flow, `Order Flow`
+  (consumer, filter, configurable converter, router, two producers), to test this. `ModulesPageTest`, 17 tests.
 - Found: on H2 2.x, saving a stored configuration fails unless the JDBC URL has `NON_KEYWORDS=VALUE` (Hibernate
   writes the `Value` column unquoted). Most archetypes set it; the builder-pattern sample and some archetypes do
   not, so configuration saves fail there in the JSP console too. The browser test module sets it. Not fixed here.

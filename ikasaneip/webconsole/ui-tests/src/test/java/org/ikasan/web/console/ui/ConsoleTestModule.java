@@ -44,6 +44,10 @@ import org.ikasan.builder.BuilderFactory;
 import org.ikasan.builder.IkasanApplication;
 import org.ikasan.builder.IkasanApplicationFactory;
 import org.ikasan.builder.ModuleBuilder;
+import org.ikasan.spec.component.filter.Filter;
+import org.ikasan.spec.component.routing.SingleRecipientRouter;
+import org.ikasan.spec.component.transformation.Converter;
+import org.ikasan.spec.configuration.ConfiguredResource;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.ikasan.spec.flow.FlowEvent;
@@ -65,7 +69,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * A module the browser tests log in to: one flow, an in-memory database and a user for each console role.
+ * A module the browser tests log in to: two flows, an in-memory database and a user for each console role.
  * It is started once for all test classes and stopped when the JVM ends.
  */
 public final class ConsoleTestModule
@@ -75,6 +79,9 @@ public final class ConsoleTestModule
     public static final String CONTEXT_PATH = "/ui-test";
 
     public static final String FLOW_NAME = "Scheduled Flow";
+
+    /** A flow with one component of each common kind and a router, to show the order of a flow's components. */
+    public static final String ORDER_FLOW_NAME = "Order Flow";
 
     /** Seeded by the Ikasan database set-up, with the {@code ALL} authority. */
     public static final TestUser ADMIN = new TestUser("admin", "admin", null);
@@ -171,7 +178,87 @@ public final class ConsoleTestModule
                 .build())
             .producer("Dev Null Producer", builderFactory.getComponentBuilder().devNullProducer().build())
             .build();
-        return moduleBuilder.addFlow(flow).build();
+        Flow orderFlow = moduleBuilder.getFlowBuilder(ORDER_FLOW_NAME)
+            .withDescription("Routes orders by size")
+            .consumer("Order Consumer", builderFactory.getComponentBuilder().scheduledConsumer()
+                .setCronExpression("0 0 0 1 1 ?")
+                .setConfiguredResourceId("uiTestOrderConsumer")
+                .setScheduledJobGroupName("uiTestGroup")
+                .setScheduledJobName("uiTestOrderJob")
+                .build())
+            .filter("Order Filter", (Filter<Object>) message -> message)
+            .converter("Order Converter", new OrderConverter())
+            .singleRecipientRouter("Order Router", (SingleRecipientRouter<Object>) message -> "large")
+                .when("large", builderFactory.getRouteBuilder()
+                    .producer("Large Order Producer", builderFactory.getComponentBuilder().devNullProducer().build()))
+                .otherwise(builderFactory.getRouteBuilder()
+                    .producer("Small Order Producer", builderFactory.getComponentBuilder().devNullProducer().build()));
+        return moduleBuilder.addFlow(flow).addFlow(orderFlow).build();
+    }
+
+    /** A converter with its own configuration, so that its page shows a component configuration. */
+    public static class OrderConverter implements Converter<Object, Object>, ConfiguredResource<OrderConverterConfiguration>
+    {
+        private String configuredResourceId = "uiTestOrderConverter";
+
+        private OrderConverterConfiguration configuration = new OrderConverterConfiguration();
+
+        @Override
+        public Object convert(Object payload)
+        {
+            return payload;
+        }
+
+        @Override
+        public String getConfiguredResourceId()
+        {
+            return configuredResourceId;
+        }
+
+        @Override
+        public void setConfiguredResourceId(String configuredResourceId)
+        {
+            this.configuredResourceId = configuredResourceId;
+        }
+
+        @Override
+        public OrderConverterConfiguration getConfiguration()
+        {
+            return configuration;
+        }
+
+        @Override
+        public void setConfiguration(OrderConverterConfiguration configuration)
+        {
+            this.configuration = configuration;
+        }
+    }
+
+    public static class OrderConverterConfiguration
+    {
+        private String currency = "GBP";
+
+        private Integer largeOrderThreshold = 1000;
+
+        public String getCurrency()
+        {
+            return currency;
+        }
+
+        public void setCurrency(String currency)
+        {
+            this.currency = currency;
+        }
+
+        public Integer getLargeOrderThreshold()
+        {
+            return largeOrderThreshold;
+        }
+
+        public void setLargeOrderThreshold(Integer largeOrderThreshold)
+        {
+            this.largeOrderThreshold = largeOrderThreshold;
+        }
     }
 
     /**
