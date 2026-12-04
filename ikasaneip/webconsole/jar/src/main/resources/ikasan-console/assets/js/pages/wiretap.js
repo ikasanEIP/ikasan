@@ -8,7 +8,7 @@
  */
 import { get, moduleName, showError } from '../api.js';
 import { consoleUser } from '../user.js';
-import { h, replace, details, table, formatTime, setLoaded } from '../dom.js';
+import { h, replace, details, table, formatTime, setLoaded, card, breadcrumbs, field as formField } from '../dom.js';
 import { currentSearch, linkTo, formToParams, paging, pager, withSeconds, PAGE_SIZES } from '../search.js';
 import { payloadView } from '../payload.js';
 
@@ -27,7 +27,7 @@ const SEARCH_FIELDS = [
 ];
 
 function field(name, label, control) {
-    return h('div', { class: 'field' }, h('label', { for: `search-${name}` }, label), control);
+    return formField(`search-${name}`, label, control);
 }
 
 function searchForm(metadata) {
@@ -70,9 +70,9 @@ function searchForm(metadata) {
         h('div', { class: 'search-fields' },
             SEARCH_FIELDS.map(([name, label]) => field(name, label, controls[name])),
             field('size', 'Results per page', size)),
-        h('div', { class: 'actions' },
-            h('button', { type: 'submit', class: 'button primary' }, 'Search'),
-            h('a', { class: 'button', href: window.location.pathname }, 'Clear')));
+        h('div', { class: 'actions d-flex gap-2' },
+            h('button', { type: 'submit', class: 'btn btn-primary' }, 'Search'),
+            h('a', { class: 'btn btn-outline-secondary', href: window.location.pathname }, 'Clear')));
 }
 
 function resultsQuery() {
@@ -116,10 +116,8 @@ async function searchView() {
         event.eventId
     ]);
     return [
-        h('section', { class: 'panel', 'aria-label': 'Search' }, searchForm(metadata)),
-        h('section', { class: 'panel', 'aria-label': 'Results' },
-            h('h2', {}, 'Results'),
-            h('p', { class: 'note' }, 'Newest first.'),
+        card({ label: 'Search', title: 'Search' }, searchForm(metadata)),
+        card({ label: 'Results', title: 'Results', headerExtra: h('span', { class: 'note small text-body-secondary' }, 'Newest first') },
             table(['Id', 'Time', 'Flow', 'Component', 'Event id'], rows, 'No wiretap events match the search.',
                 { id: 'results' }),
             pager(result, currentSearch(['event'])))
@@ -128,16 +126,14 @@ async function searchView() {
 
 async function eventView() {
     const back = linkTo(currentSearch(['event']));
-    const crumbs = (label) => h('nav', { class: 'breadcrumbs', 'aria-label': 'Breadcrumbs' },
-        h('ol', {}, h('li', {}, h('a', { href: back }, 'Search results')),
-            h('li', {}, h('span', { 'aria-current': 'page' }, label))));
+    const crumbs = (label) => breadcrumbs(['Search results', back], [label]);
     let event;
     try {
         event = await get(`rest/wiretap/event/${encodeURIComponent(selectedEvent)}`);
     } catch (error) {
         if (error.status === 404 || error.status === 400) {
             return [crumbs(`Event ${selectedEvent}`),
-                h('p', { class: 'banner banner-warning' }, `There is no wiretap event ${selectedEvent} in this module.`)];
+                h('p', { class: 'alert alert-warning banner banner-warning' }, `There is no wiretap event ${selectedEvent} in this module.`)];
         }
         throw error;
     }
@@ -145,8 +141,7 @@ async function eventView() {
         ? null : h('a', { href: eventLink(identifier) }, label));
     return [
         crumbs(`Event ${event.identifier}`),
-        h('section', { class: 'panel', 'aria-label': 'Wiretap event' },
-            h('h2', {}, `Wiretap event ${event.identifier}`),
+        card({ label: 'Wiretap event', title: `Wiretap event ${event.identifier}` },
             details([
                 ['Flow', event.flowName],
                 ['Component', event.componentName],
@@ -155,12 +150,10 @@ async function eventView() {
                 ['Stored', formatTime(event.timestamp)],
                 ['Expires', formatTime(event.expiry)]
             ]),
-            h('div', { class: 'actions' },
+            h('div', { class: 'actions d-flex flex-wrap gap-3 mt-3' },
                 sibling(event.previousByEventId, 'Previous event with this event id'),
                 sibling(event.nextByEventId, 'Next event with this event id'))),
-        h('section', { class: 'panel', 'aria-label': 'Payload' },
-            h('h2', {}, 'Payload'),
-            payloadView(event.event))
+        card({ label: 'Payload', title: 'Payload' }, payloadView(event.event))
     ];
 }
 
@@ -169,7 +162,7 @@ async function render() {
     try {
         replace(root, selectedEvent ? await eventView() : await searchView());
     } catch (error) {
-        replace(root, h('p', { class: 'note' }, 'The wiretap events could not be loaded.'));
+        replace(root, h('p', { class: 'note text-body-secondary' }, 'The wiretap events could not be loaded.'));
         showError(error);
     } finally {
         setLoaded(root, true);

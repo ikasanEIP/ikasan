@@ -187,6 +187,35 @@ for each role, and is covered by front-end tests.
 - Phase 6 is done: every row of the feature mapping table except the decommissioned ones works in the new console
   and is covered by browser tests for the read, write and admin roles. The JSP console still runs beside it until
   phase 7.
+- Done (restyle, after review): the console uses Bootstrap 5.3 from the `org.webjars:bootstrap` jar, served by the
+  module under `/console/assets/vendor/bootstrap/` (nothing comes from a CDN; the version folder is read from the jar).
+  The console CSP gains `img-src 'self' data:`, because Bootstrap draws check marks and arrows in form controls as
+  `data:` SVG images. Sections are cards; forms that are not the point of a page fold away in a `<details>` and show
+  their current value when closed: startup type, flow and module configuration, the invoker configuration and the
+  add-trigger form. The component page shows, in order: where the component sits (step, previous, next) and its
+  wiretaps, the folded invoker configuration, the component configuration, then the trigger list. The flow page has a
+  Wiretap column. Navigation collapses behind a menu button on narrow screens. Browser tests: 46.
+- Done (changes, after review): every change (save, delete, flow actions, activation, triggers, scheduler standby)
+  is sent to REST and, when it succeeds, the whole page is reloaded and read again from REST (`assets/js/actions.js`).
+  A short message is kept over the reload in session storage, and the section the user worked in is opened again.
+  When a change is refused the page is not reloaded: the input stays and the error is shown. List parameters are
+  edited as rows of text items and map parameters as key = value rows, checked in the browser (no empty items, no
+  missing or repeated keys, whole numbers) and sent as text, which is what `List<String>`/`Map<String,String>`
+  parameters hold. A component's triggers come from `GET /rest/wiretap/triggers` (every trigger in the module,
+  filtered to the component) and are listed with location (before or after), type and time to live. A component can
+  have four: log before, log after, wiretap before, wiretap after, each added with its own button, which is shown
+  only while the component does not have that trigger; wiretap triggers always get a time to live of 720 minutes. Deleting a trigger asks first.
+  Each configuration shows whether it is stored in the database: the REST API returns the same configuration either
+  way, and only stored parameters carry a database `id`. The heading says stored, partly stored or not stored, the
+  configuration id is shown above the form, and "Delete stored configuration" is offered only when something is
+  stored. Parameter ids are not shown, but they are sent back unchanged on save: the server uses them to update the
+  stored rows.
+  Browser tests: 49.
+- Found, not fixed (REST, pre-existing): `PUT /rest/configuration` answers 500 with no message when a list or map
+  holds anything but text, and stores part of the configuration before failing. `PUT /rest/wiretap/trigger` accepts
+  `wiretapJob` with no time to live, and the trigger is then listed as `LogWiretap`. It also creates a second
+  trigger of the same kind (log or wiretap) in the same place (before or after) on the same component, which should
+  not be allowed. The console sends none of these: it offers only the triggers a component does not have yet.
 
 ### Front-end tests
 - **Tool:** Playwright for Java, run from JUnit, driving headless Chromium. It keeps the build Maven-only: no Node.js toolchain.

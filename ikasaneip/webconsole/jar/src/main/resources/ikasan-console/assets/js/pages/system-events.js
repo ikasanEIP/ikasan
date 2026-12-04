@@ -6,22 +6,18 @@
  */
 import { get, showError, clearError } from '../api.js';
 import { consoleUser } from '../user.js';
-import { h, replace, table, formatTime, setLoaded } from '../dom.js';
+import { h, replace, table, formatTime, setLoaded, card, field as formField } from '../dom.js';
 import { currentSearch, linkTo, formToParams, paging, pager, localDateTimeToMillis, PAGE_SIZES } from '../search.js';
 
 const root = document.getElementById('page-body');
 const params = currentSearch();
 
 function field(name, label, control, hint) {
-    return h('div', { class: 'field' },
-        h('label', { for: `search-${name}` }, label),
-        control,
-        hint ? h('span', { class: 'hint', id: `search-${name}-hint` }, hint) : null);
+    return formField(`search-${name}`, label, control, hint);
 }
 
-function textInput(name, hint) {
-    return h('input', { id: `search-${name}`, name, type: 'text', value: params.get(name) ?? '',
-        'aria-describedby': hint ? `search-${name}-hint` : null });
+function textInput(name) {
+    return h('input', { id: `search-${name}`, name, type: 'text', value: params.get(name) ?? '' });
 }
 
 function searchForm() {
@@ -42,17 +38,17 @@ function searchForm() {
         }
     },
         h('div', { class: 'search-fields' },
-            field('subject', 'Subject', textInput('subject', 'exact match'), 'exact match'),
-            field('action', 'Action', textInput('action', 'exact match'), 'exact match'),
-            field('actor', 'User', textInput('actor', 'exact match'), 'exact match'),
+            field('subject', 'Subject', textInput('subject'), 'exact match'),
+            field('action', 'Action', textInput('action'), 'exact match'),
+            field('actor', 'User', textInput('actor'), 'exact match'),
             field('from', 'From', h('input', { id: 'search-from', name: 'from', type: 'datetime-local', step: '1',
                 value: params.get('from') ?? '' })),
             field('until', 'Until', h('input', { id: 'search-until', name: 'until', type: 'datetime-local', step: '1',
                 value: params.get('until') ?? '' })),
             field('size', 'Results per page', size)),
-        h('div', { class: 'actions' },
-            h('button', { type: 'submit', class: 'button primary' }, 'Search'),
-            h('a', { class: 'button', href: window.location.pathname }, 'Clear')));
+        h('div', { class: 'actions d-flex gap-2' },
+            h('button', { type: 'submit', class: 'btn btn-primary' }, 'Search'),
+            h('a', { class: 'btn btn-outline-secondary', href: window.location.pathname }, 'Clear')));
 }
 
 function resultsQuery() {
@@ -90,15 +86,13 @@ async function render() {
             event.actor
         ]);
         replace(root,
-            h('section', { class: 'panel', 'aria-label': 'Search' }, searchForm()),
-            h('section', { class: 'panel', 'aria-label': 'Results' },
-                h('h2', {}, 'Results'),
-                h('p', { class: 'note' }, 'Newest first.'),
+            card({ label: 'Search', title: 'Search' }, searchForm()),
+            card({ label: 'Results', title: 'Results', headerExtra: h('span', { class: 'note small text-body-secondary' }, 'Newest first') },
                 table(['Id', 'Time', 'Subject', 'Action', 'User'], rows, 'No system events match the search.',
                     { id: 'results' }),
                 pager(result, currentSearch())));
     } catch (error) {
-        replace(root, h('p', { class: 'note' }, 'The system events could not be loaded.'));
+        replace(root, h('p', { class: 'note text-body-secondary' }, 'The system events could not be loaded.'));
         showError(error);
     } finally {
         setLoaded(root, true);

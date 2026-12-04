@@ -57,6 +57,7 @@ import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import org.thymeleaf.spring6.view.ThymeleafViewResolver;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -146,7 +147,7 @@ public class ConsoleControllerTest
     public void page_is_marked_current_in_the_navigation() throws Exception
     {
         String html = render("/console/wiretap");
-        assertTrue(html, html.contains("<h1>Wiretap events</h1>"));
+        assertTrue(html, html.contains(">Wiretap events</h1>"));
         assertTrue(html, Pattern.compile("href=\"/my-module/console/wiretap\"[^>]*aria-current=\"page\"").matcher(html).find());
     }
 
@@ -196,10 +197,19 @@ public class ConsoleControllerTest
     public void assets_are_served() throws Exception
     {
         for (String asset : new String[] { "js/app.js", "js/api.js", "js/roles.js", "js/user.js", "js/dom.js",
-            "js/configuration.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js",
+            "js/configuration.js", "js/actions.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js",
             "js/pages/system-events.js", "js/pages/scheduler.js", "css/console.css", "img/ikasan.svg" })
         {
             mockMvc.perform(get("/console/assets/" + asset)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    public void bootstrap_is_served_from_its_webjar() throws Exception
+    {
+        for (String asset : List.of("css/bootstrap.min.css", "js/bootstrap.bundle.min.js"))
+        {
+            mockMvc.perform(get("/console/assets/vendor/bootstrap/" + asset)).andExpect(status().isOk());
         }
     }
 

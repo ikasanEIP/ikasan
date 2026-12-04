@@ -42,6 +42,7 @@ package org.ikasan.web.console.ui;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Request;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.Rule;
 import org.junit.Test;
@@ -107,6 +108,24 @@ public class ModulesPageTest
         return page.getByRole(AriaRole.REGION, new Page.GetByRoleOptions().setName(name).setExact(true));
     }
 
+    /** Opens a folded section, such as the invoker configuration, unless it is open already. */
+    private static Locator expand(Page page, String name)
+    {
+        Locator details = section(page, name).locator("details.fold");
+        if (details.getAttribute("open") == null)
+        {
+            details.locator("summary").click();
+        }
+        return section(page, name);
+    }
+
+    /** Waits for the page to reload after a change and show the message the change left. */
+    private void reloadedWith(Page page, String message)
+    {
+        assertThat(page.locator("#flash-banner")).hasText(message);
+        waitUntilLoaded(page);
+    }
+
     private static Locator flowRow(Page page)
     {
         return page.locator("#flows tbody tr", new Page.LocatorOptions().setHasText(FLOW));
@@ -140,14 +159,19 @@ public class ModulesPageTest
         {
             assertThat(button(flowRow(page), "Pause")).hasCount(0);
             button(flowRow(page), "Start").click();
+            reloadedWith(page, FLOW + " started.");
             assertThat(state).hasText("running");
             button(flowRow(page), "Pause").click();
+            reloadedWith(page, FLOW + " paused.");
             assertThat(state).hasText("paused");
             button(flowRow(page), "Resume").click();
+            reloadedWith(page, FLOW + " resumed.");
             assertThat(state).hasText("running");
             button(flowRow(page), "Stop").click();
+            reloadedWith(page, FLOW + " stopped.");
             assertThat(state).hasText("stopped");
             button(flowRow(page), "Start paused").click();
+            reloadedWith(page, FLOW + " started paused.");
             assertThat(state).hasText("paused");
         }
         finally
@@ -203,17 +227,15 @@ public class ModulesPageTest
     {
         Page page = open(VIEWER, "?flow=" + encode(ORDER_FLOW));
         assertThat(page.locator("#flow-elements th")).hasText(
-            new String[] { "Step", "Component", "Type", "Implementation", "Next", "Own configuration" });
+            new String[] { "Step", "Component", "Type", "Next", "Wiretap", "Own configuration" });
         assertThat(page.locator("#flow-elements tbody tr td:first-child")).hasText(new String[] { "1", "2", "3", "4", "5", "6" });
         assertThat(page.locator("#flow-elements tbody tr td:nth-child(2)")).hasText(new String[] {
             "Order Consumer", "Order Filter", CONVERTER, "Order Router", "Large Order Producer", "Small Order Producer" });
         assertThat(page.locator("#flow-elements tbody tr td:nth-child(3)")).hasText(new String[] {
             "Consumer", "Filter", "Converter", "SingleRecipientRouter", "Producer", "Producer" });
-        assertThat(page.locator("#flow-elements tbody tr td:nth-child(4)")).hasText(new String[] {
-            "ScheduledConsumer", "lambda", "OrderConverter", "lambda", "DevNull", "DevNull" });
         Locator router = page.locator("#flow-elements tbody tr").nth(3);
-        assertThat(router.locator("td:nth-child(5)")).containsText("large: Large Order Producer");
-        assertThat(router.locator("td:nth-child(5)")).containsText("Small Order Producer");
+        assertThat(router.locator("td:nth-child(4)")).containsText("large: Large Order Producer");
+        assertThat(router.locator("td:nth-child(4)")).containsText("Small Order Producer");
         assertThat(page.locator("#flow-elements tbody tr td:last-child")).hasText(
             new String[] { "yes", "no", "yes", "no", "no", "no" });
     }
@@ -231,24 +253,27 @@ public class ModulesPageTest
         assertThat(component.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Order Router"))).isVisible();
 
         Locator configuration = section(page, "Component configuration");
-        Locator invoker = section(page, "Invoker configuration");
+        assertThat(section(page, "Invoker configuration").locator("summary")).containsText("all off");
+        assertThat(section(page, "Invoker configuration").locator("summary .storage-badge")).hasText("not stored");
+        Locator invoker = expand(page, "Invoker configuration");
         try
         {
             assertThat(configuration.getByLabel("currency", EXACT)).hasValue("GBP");
             configuration.getByLabel("currency", EXACT).fill("EUR");
             configuration.getByLabel("largeOrderThreshold", EXACT).fill("5000");
             button(configuration, "Save").click();
-            assertThat(configuration.locator(".form-status")).hasText("Saved.");
+            reloadedWith(page, "Component configuration saved.");
 
+            invoker = expand(page, "Invoker configuration");
             invoker.getByLabel("captureMetrics", EXACT).check();
             invoker.getByLabel("snapEvent", EXACT).check();
             button(invoker, "Save").click();
-            assertThat(invoker.locator(".form-status")).hasText("Saved.");
+            reloadedWith(page, "Invoker configuration saved.");
 
-            page.reload();
-            waitUntilLoaded(page);
-            configuration = section(page, "Component configuration");
-            invoker = section(page, "Invoker configuration");
+            assertThat(section(page, "Invoker configuration").locator("details")).hasAttribute("open", "");
+            assertThat(section(page, "Invoker configuration").locator("summary")).containsText("on: captureMetrics, snapEvent");
+            assertThat(section(page, "Invoker configuration").locator("summary .storage-badge")).hasText("stored");
+            assertThat(configuration.locator(".card-header .storage-badge")).hasText("stored");
             assertThat(configuration.getByLabel("currency", EXACT)).hasValue("EUR");
             assertThat(configuration.getByLabel("largeOrderThreshold", EXACT)).hasValue("5000");
             assertThat(invoker.getByLabel("captureMetrics", EXACT)).isChecked();
@@ -258,9 +283,11 @@ public class ModulesPageTest
         finally
         {
             button(configuration, "Delete stored configuration").click();
-            assertThat(configuration.locator(".form-status")).hasText("Deleted.");
+            reloadedWith(page, "Component configuration deleted: the default is shown.");
+            invoker = expand(page, "Invoker configuration");
             button(invoker, "Delete stored configuration").click();
-            assertThat(invoker.locator(".form-status")).hasText("Deleted.");
+            reloadedWith(page, "Invoker configuration deleted: the default is shown.");
+            assertThat(section(page, "Invoker configuration").locator("summary")).containsText("all off");
         }
     }
 
@@ -268,8 +295,9 @@ public class ModulesPageTest
     public void read_console_user_sees_the_startup_type_but_cannot_change_it()
     {
         Page page = openFlow(VIEWER);
-        assertThat(section(page, "Flow")).containsText("Startup type");
-        assertThat(section(page, "Flow")).containsText("manual");
+        assertThat(section(page, "Startup type").locator("summary")).containsText("manual");
+        expand(page, "Startup type");
+        assertThat(section(page, "Startup type").locator("dl")).containsText("manual");
         assertThat(page.locator("#startup-type")).hasCount(0);
         assertThat(section(page, "Flow").locator("button")).hasCount(0);
     }
@@ -281,19 +309,20 @@ public class ModulesPageTest
         Page page = openFlow(OPERATOR);
         try
         {
+            expand(page, "Startup type");
             page.locator("#startup-type").selectOption("DISABLED");
             page.locator("#startup-comment").fill("");
             button(page, "Save").first().click();
             assertThat(page.locator("#error-banner")).containsText("Comment must be provided");
+            assertThat(page.locator("#startup-type")).hasValue("DISABLED");
 
             page.locator("#startup-comment").fill("Off for the browser test");
             button(page, "Save").first().click();
-            assertThat(section(page, "Flow").locator(".form-status")).hasText("Saved.");
-
-            page.reload();
-            waitUntilLoaded(page);
+            reloadedWith(page, "Startup type saved.");
+            assertThat(section(page, "Startup type").locator("details")).hasAttribute("open", "");
             assertThat(page.locator("#startup-type")).hasValue("DISABLED");
             assertThat(page.locator("#startup-comment")).hasValue("Off for the browser test");
+            assertThat(section(page, "Startup type").locator("summary")).containsText("disabled");
             page.navigate(browser.module().url("console/modules"));
             waitUntilLoaded(page);
             assertThat(flowRow(page)).containsText("disabled");
@@ -329,7 +358,7 @@ public class ModulesPageTest
         assertThat(element).containsText("nothing: this is the last component");
         assertThat(element.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(CONSUMER))).isVisible();
         assertThat(section(page, "Component configuration")).containsText("no configuration of its own");
-        assertThat(section(page, "Invoker configuration").getByLabel("captureMetrics", EXACT)).isVisible();
+        assertThat(expand(page, "Invoker configuration").getByLabel("captureMetrics", EXACT)).isVisible();
     }
 
     @Test
@@ -350,74 +379,228 @@ public class ModulesPageTest
         Locator configuration = section(page, "Component configuration");
         try
         {
+            assertThat(configuration.locator(".storage-badge")).hasText("not stored");
+            assertThat(configuration.locator(".configuration-storage")).containsText("uiTestScheduledConsumer");
+            assertThat(button(configuration, "Delete stored configuration")).hasCount(0);
             configuration.getByLabel("cronExpression", EXACT).fill("0 0 0 1 2 ?");
             configuration.getByLabel("eager", EXACT).check();
             configuration.getByLabel("maxEagerCallbacks", EXACT).fill("3");
             button(configuration, "Save").click();
-            assertThat(configuration.locator(".form-status")).hasText("Saved.");
-
-            page.reload();
-            waitUntilLoaded(page);
-            configuration = section(page, "Component configuration");
+            reloadedWith(page, "Component configuration saved.");
+            assertThat(configuration.locator(".storage-badge")).hasText("stored");
+            assertThat(configuration.locator(".configuration-storage")).containsText("Stored in the database");
+            assertThat(configuration.locator(".configuration-storage")).containsText("uiTestScheduledConsumer");
             assertThat(configuration.getByLabel("cronExpression", EXACT)).hasValue("0 0 0 1 2 ?");
             assertThat(configuration.getByLabel("eager", EXACT)).isChecked();
             assertThat(configuration.getByLabel("maxEagerCallbacks", EXACT)).hasValue("3");
+
+            // Saving a stored configuration again sends each parameter's database id back, so that the server
+            // updates the stored rows.
+            configuration.getByLabel("maxEagerCallbacks", EXACT).fill("4");
+            Request update = page.waitForRequest(r -> r.method().equals("PUT") && r.url().endsWith("/rest/configuration"),
+                () -> button(configuration, "Save").click());
+            assertTrue(update.postData(), Pattern.compile("\"id\":\\d+").matcher(update.postData()).find());
+            reloadedWith(page, "Component configuration saved.");
+            assertThat(configuration.getByLabel("maxEagerCallbacks", EXACT)).hasValue("4");
+            assertThat(configuration.locator(".storage-badge")).hasText("stored");
         }
         finally
         {
             button(configuration, "Delete stored configuration").click();
-            assertThat(configuration.locator(".form-status")).hasText("Deleted.");
+            reloadedWith(page, "Component configuration deleted: the default is shown.");
+            assertThat(configuration.locator(".storage-badge")).hasText("not stored");
+        }
+    }
+
+    private static Locator group(Locator scope, String name)
+    {
+        return scope.getByRole(AriaRole.GROUP, new Locator.GetByRoleOptions().setName(name).setExact(true));
+    }
+
+    private static Locator input(Locator scope, String label)
+    {
+        return scope.getByLabel(label, EXACT);
+    }
+
+    @Test
+    public void list_and_map_parameters_are_edited_as_rows_and_saved_as_text()
+    {
+        Page page = openElement(OPERATOR, CONSUMER);
+        page.onDialog(dialog -> dialog.accept());
+        Locator configuration = section(page, "Component configuration");
+        Locator list = group(configuration, "cronExpressions");
+        Locator map = group(configuration, "passthroughProperties");
+        try
+        {
+            assertThat(list).containsText("No items.");
+            assertThat(map).containsText("No entries.");
+
+            button(list, "Add item").click();
+            input(list, "cronExpressions item 1").fill("0 0 1 * * ?");
+            button(list, "Add item").click();
+            input(list, "cronExpressions item 2").fill("0 0 2 * * ?");
+            button(list, "Add item").click();
+            input(list, "cronExpressions item 3").fill("0 0 3 * * ?");
+            button(list, "Remove cronExpressions item 2").click();
+            assertThat(input(list, "cronExpressions item 2")).hasValue("0 0 3 * * ?");
+
+            button(map, "Add entry").click();
+            input(map, "passthroughProperties key 1").fill("region");
+            input(map, "passthroughProperties value 1").fill("emea");
+            button(map, "Add entry").click();
+            input(map, "passthroughProperties key 2").fill("retries");
+            input(map, "passthroughProperties value 2").fill("3");
+
+            Request request = page.waitForRequest(r -> r.method().equals("PUT") && r.url().endsWith("/rest/configuration"),
+                () -> button(configuration, "Save").click());
+            assertTrue(request.postData(), request.postData().contains("\"value\":[\"0 0 1 * * ?\",\"0 0 3 * * ?\"]"));
+            assertTrue(request.postData(), request.postData().contains("\"value\":{\"region\":\"emea\",\"retries\":\"3\"}"));
+            reloadedWith(page, "Component configuration saved.");
+
+            assertThat(list.locator("input")).hasCount(2);
+            assertThat(input(list, "cronExpressions item 1")).hasValue("0 0 1 * * ?");
+            assertThat(input(list, "cronExpressions item 2")).hasValue("0 0 3 * * ?");
+            assertThat(input(map, "passthroughProperties key 1")).hasValue("region");
+            assertThat(input(map, "passthroughProperties value 1")).hasValue("emea");
+            assertThat(input(map, "passthroughProperties key 2")).hasValue("retries");
+            assertThat(input(map, "passthroughProperties value 2")).hasValue("3");
+        }
+        finally
+        {
+            button(configuration, "Delete stored configuration").click();
+            reloadedWith(page, "Component configuration deleted: the default is shown.");
         }
     }
 
     @Test
-    public void invalid_json_in_a_list_parameter_is_not_saved()
+    public void empty_list_items_and_repeated_map_keys_are_marked_and_not_sent()
     {
         Page page = openElement(OPERATOR, CONSUMER);
         Locator configuration = section(page, "Component configuration");
-        configuration.getByLabel("cronExpressions", EXACT).fill("not json");
+        Locator list = group(configuration, "cronExpressions");
+        Locator map = group(configuration, "passthroughProperties");
+        List<String> puts = new java.util.ArrayList<>();
+        page.onRequest(r -> { if (r.method().equals("PUT")) puts.add(r.url()); });
+
+        button(list, "Add item").click();
+        button(map, "Add entry").click();
+        input(map, "passthroughProperties key 1").fill("region");
+        button(map, "Add entry").click();
+        input(map, "passthroughProperties key 2").fill("region");
+        configuration.getByLabel("maxEagerCallbacks", EXACT).fill("1.5");
         button(configuration, "Save").click();
-        assertThat(page.locator("#error-banner")).hasText("cronExpressions is not valid JSON.");
-        assertThat(configuration.locator(".form-status")).hasText("");
+
+        assertThat(page.locator("#error-banner")).containsText("3 fields need correcting");
+        assertThat(input(list, "cronExpressions item 1")).hasAttribute("aria-invalid", "true");
+        assertThat(list).containsText("cronExpressions item 1 is empty: fill it in or remove it.");
+        assertThat(input(map, "passthroughProperties key 2")).hasAttribute("aria-invalid", "true");
+        assertThat(map).containsText("passthroughProperties has the key \"region\" more than once.");
+        assertThat(configuration.getByLabel("maxEagerCallbacks", EXACT)).hasAttribute("aria-invalid", "true");
+        assertThat(input(list, "cronExpressions item 1")).isFocused();
+        assertEquals(List.of(), puts);
+
+        input(list, "cronExpressions item 1").fill("0 0 1 * * ?");
+        input(map, "passthroughProperties key 2").fill("country");
+        configuration.getByLabel("maxEagerCallbacks", EXACT).fill("1");
+        assertThat(page.locator("#error-banner")).isVisible();
+        page.onDialog(dialog -> dialog.accept());
+        button(configuration, "Save").click();
+        reloadedWith(page, "Component configuration saved.");
+        assertThat(page.locator("#error-banner")).isHidden();
+        button(configuration, "Delete stored configuration").click();
+        reloadedWith(page, "Component configuration deleted: the default is shown.");
+    }
+
+    @Test
+    public void read_console_user_sees_list_and_map_rows_without_add_or_remove()
+    {
+        Page page = openElement(VIEWER, CONSUMER);
+        Locator configuration = section(page, "Component configuration");
+        assertThat(group(configuration, "cronExpressions")).isVisible();
+        assertThat(group(configuration, "cronExpressions").locator("button")).hasCount(0);
+        assertThat(group(configuration, "passthroughProperties").locator("button")).hasCount(0);
     }
 
     // ---- wiretap triggers ----
 
     @Test
-    public void write_console_user_creates_and_deletes_wiretap_triggers()
+    public void write_console_user_adds_each_of_the_four_triggers_once_and_deletes_them()
     {
         Page page = openElement(OPERATOR, PRODUCER);
+        page.onDialog(dialog -> dialog.accept());
         Locator triggers = section(page, "Wiretap triggers");
         assertThat(triggers.locator("tbody")).containsText("There are no triggers on this component.");
+        assertThat(section(page, "Component").locator("dd").last()).hasText("none");
+        assertThat(triggers.locator("th")).hasText(new String[] { "Location", "Type", "Time to live", "Actions" });
+        assertThat(triggers.getByRole(AriaRole.GROUP, new Locator.GetByRoleOptions().setName("Add a trigger"))
+            .locator("button")).hasText(new String[] { "Add log before", "Add log after", "Add wiretap before", "Add wiretap after" });
+        List<String> bodies = new java.util.ArrayList<>();
+        page.onRequest(r -> { if (r.method().equals("PUT")) bodies.add(r.postData()); });
 
-        page.locator("#trigger-relationship").selectOption("after");
-        page.locator("#trigger-ttl").fill("15");
-        button(triggers, "Create trigger").click();
+        button(triggers, "Add wiretap after").click();
+        reloadedWith(page, "Wiretap after " + PRODUCER + " created.");
+        assertThat(button(triggers, "Add wiretap after")).hasCount(0);
+        assertThat(triggers.getByRole(AriaRole.GROUP, new Locator.GetByRoleOptions().setName("Add a trigger"))
+            .locator("button")).hasText(new String[] { "Add log before", "Add log after", "Add wiretap before" });
+        button(triggers, "Add log before").click();
+        reloadedWith(page, "Log before " + PRODUCER + " created.");
+        button(triggers, "Add log after").click();
+        reloadedWith(page, "Log after " + PRODUCER + " created.");
+        button(triggers, "Add wiretap before").click();
+        reloadedWith(page, "Wiretap before " + PRODUCER + " created.");
+
+        assertTrue(bodies.get(0), bodies.get(0).contains("\"relationship\":\"after\",\"jobType\":\"wiretapJob\",\"timeToLive\":\"720\""));
+        assertTrue(bodies.get(1), bodies.get(1).contains("\"relationship\":\"before\",\"jobType\":\"loggingJob\",\"timeToLive\":null"));
+        assertThat(triggers.locator("tbody tr td:nth-child(1)")).hasText(new String[] {
+            "Before the component", "After the component", "Before the component", "After the component" });
+        assertThat(triggers.locator("tbody tr td:nth-child(2)")).hasText(new String[] {
+            "Log: writes events to the log", "Log: writes events to the log", "Wiretap: stores events", "Wiretap: stores events" });
+        assertThat(triggers.locator("tbody tr td:nth-child(3)")).hasText(new String[] { "", "", "720 min", "720 min" });
+        assertThat(triggers.getByRole(AriaRole.GROUP, new Locator.GetByRoleOptions().setName("Add a trigger"))).hasCount(0);
+        assertThat(triggers).containsText("All four triggers are set up on this component.");
+        assertThat(section(page, "Component").locator("dd").last())
+            .hasText(Pattern.compile("before: log\\s*after: log\\s*before: wiretap\\s*after: wiretap"));
+
+        page.navigate(browser.module().url("console/modules?flow=" + encode(FLOW)));
         waitUntilLoaded(page);
-        triggers = section(page, "Wiretap triggers");
-        assertThat(triggers.locator("tbody tr")).hasCount(1);
-        assertThat(triggers.locator("tbody tr")).containsText(Pattern.compile("after\\s*Wiretap\\s*15 min"));
-
-        page.locator("#trigger-job").selectOption("loggingJob");
-        assertThat(page.locator("#trigger-ttl")).isHidden();
-        button(triggers, "Create trigger").click();
+        Locator producerRow = page.locator("#flow-elements tbody tr").nth(1);
+        assertThat(producerRow.locator("td:nth-child(5)")).containsText("after: wiretap");
+        assertThat(producerRow.locator("td:nth-child(5)")).containsText("before: log");
+        page.goBack();
         waitUntilLoaded(page);
-        triggers = section(page, "Wiretap triggers");
-        assertThat(triggers.locator("tbody tr")).hasCount(2);
-        assertThat(triggers.locator("tbody tr").nth(1)).containsText("LogWiretap");
 
-        deleteFirstTrigger(page);
-        assertThat(section(page, "Wiretap triggers").locator("tbody tr")).hasCount(1);
-        deleteFirstTrigger(page);
-        triggers = section(page, "Wiretap triggers");
+        button(triggers, "Delete wiretap trigger after the component").click();
+        reloadedWith(page, "Trigger deleted.");
+        assertThat(triggers.locator("tbody tr")).hasCount(3);
+        assertThat(button(triggers, "Add wiretap after")).isVisible();
+        assertThat(triggers.locator(".add-triggers button")).hasCount(1);
+        for (int i = 0; i < 3; i++)
+        {
+            deleteFirstTrigger(page);
+        }
         assertThat(triggers.locator("tbody")).containsText("There are no triggers on this component.");
+    }
+
+    @Test
+    public void cancelling_the_confirmation_keeps_the_trigger()
+    {
+        Page page = openElement(OPERATOR, PRODUCER);
+        button(section(page, "Wiretap triggers"), "Add log before").click();
+        reloadedWith(page, "Log before " + PRODUCER + " created.");
+        page.onceDialog(dialog -> dialog.dismiss());
+        section(page, "Wiretap triggers").getByRole(AriaRole.BUTTON,
+            new Locator.GetByRoleOptions().setName(Pattern.compile("^Delete"))).first().click();
+        assertThat(section(page, "Wiretap triggers").locator("tbody tr")).hasCount(1);
+        page.onceDialog(dialog -> dialog.accept());
+        deleteFirstTrigger(page);
+        assertThat(section(page, "Wiretap triggers").locator("tbody")).containsText("There are no triggers on this component.");
     }
 
     private void deleteFirstTrigger(Page page)
     {
         section(page, "Wiretap triggers").getByRole(AriaRole.BUTTON,
             new Locator.GetByRoleOptions().setName(Pattern.compile("^Delete"))).first().click();
-        waitUntilLoaded(page);
+        reloadedWith(page, "Trigger deleted.");
     }
 
     @Test
@@ -439,6 +622,8 @@ public class ModulesPageTest
         page.setViewportSize(390, 800);
         page.navigate(browser.module().url("console/modules"));
         waitUntilLoaded(page);
+        assertThat(page.locator(".console-nav")).isHidden();
+        button(page, "Toggle navigation").click();
         for (String link : List.of("Modules", "Wiretap events", "System events", "Scheduler"))
         {
             assertThat(page.locator(".console-nav").getByRole(AriaRole.LINK,
