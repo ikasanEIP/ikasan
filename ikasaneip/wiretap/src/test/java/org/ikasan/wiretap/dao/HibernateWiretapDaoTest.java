@@ -262,6 +262,12 @@ public class HibernateWiretapDaoTest
     }
 
     @Test
+    public void test_find_by_id_returns_null_when_there_is_no_such_event()
+    {
+        Assert.assertNull(this.wiretapDao.findById(Long.MAX_VALUE));
+    }
+
+    @Test
     public void test_find_by_module_name_collection()
     {
         HashSet<String> moduleNames = new HashSet<>();

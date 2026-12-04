@@ -59,6 +59,7 @@
     </c:choose>
     
     <form method="post" id="schedulerForm" action="${schedulerAction}">
+        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"/>
 
         <h3>Details</h3>
         <table id="schedulerDetails" class="keyValueTable">

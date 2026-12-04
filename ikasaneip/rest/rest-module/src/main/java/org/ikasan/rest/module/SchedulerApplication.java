@@ -20,7 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanRead;
+import org.ikasan.rest.module.security.IkasanWrite;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -58,7 +59,7 @@ public class SchedulerApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get()
     {
         try
@@ -101,7 +102,7 @@ public class SchedulerApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/{moduleName}/{flowName}/{correlationId}",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity triggerNow(@PathVariable("moduleName") String moduleName,
                                      @PathVariable("flowName") String flowName,
                                      @PathVariable("correlationId") Optional <String> correlationId)
@@ -199,7 +200,7 @@ public class SchedulerApplication
     @RequestMapping(method = RequestMethod.POST,
                     value = "/standby",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity stopScheduler()
     {
         try
@@ -227,7 +228,7 @@ public class SchedulerApplication
     @RequestMapping(method = RequestMethod.POST,
                     value = "/resume",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity resumeScheduler()
     {
         try

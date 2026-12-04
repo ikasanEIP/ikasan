@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 
@@ -390,6 +391,19 @@ public class SystemEventApplicationTest
             .accept(MediaType.APPLICATION_JSON_VALUE);
         MvcResult result = mockMvc.perform(requestBuilder).andReturn();
 
+        assertEquals(200, result.getResponse().getStatus());
+    }
+
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_search() throws Exception
+    {
+        Mockito.when(systemEventService.listSystemEvents(0, 25, "timestamp", false, null, null, null, null, null))
+            .thenReturn(new ArrayListPagedSearchResult<>(new ArrayList<>(), 0, 0));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/systemEvent/")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
         assertEquals(200, result.getResponse().getStatus());
     }
 }

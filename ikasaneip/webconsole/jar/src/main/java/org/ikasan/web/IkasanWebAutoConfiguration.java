@@ -40,55 +40,29 @@
  */
 package org.ikasan.web;
 
-import org.ikasan.security.dao.HibernateAuthorityDaoImpl;
-import org.ikasan.security.dao.HibernateSecurityDaoImpl;
-import org.ikasan.security.dao.HibernateUserDaoImpl;
-import org.ikasan.security.service.AuthenticationServiceImpl;
-import org.ikasan.security.service.DashboardUserServiceImpl;
-import org.ikasan.security.service.SecurityServiceImpl;
-import org.ikasan.security.service.UserServiceImpl;
-import org.ikasan.security.service.authentication.AuthenticationProviderFactory;
-import org.ikasan.security.service.authentication.CustomAuthenticationProvider;
-import org.ikasan.security.service.authentication.ModuleAuthenticationProviderFactoryImpl;
 import org.ikasan.spec.module.ModuleService;
-import org.ikasan.spec.security.dao.AuthorityDao;
-import org.ikasan.spec.security.dao.SecurityDao;
-import org.ikasan.spec.security.dao.UserDao;
-import org.ikasan.spec.security.service.AuthenticationService;
-import org.ikasan.spec.security.service.SecurityService;
 import org.ikasan.spec.security.service.UserService;
 import org.ikasan.spec.systemevent.SystemEventService;
 import org.ikasan.spec.wiretap.WiretapService;
 import org.ikasan.web.controller.*;
 import org.quartz.Scheduler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.env.Environment;
-import org.springframework.orm.jpa.JpaVendorAdapter;
-import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
-import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.ViewResolverRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.servlet.view.JstlView;
 
-import javax.sql.DataSource;
-import java.util.Properties;
-
+/**
+ * Spring MVC configuration of the JSP web console: view resolvers and console controllers.
+ * The security services it relies on are in {@code org.ikasan.rest.module.security.IkasanSecurityConfiguration}.
+ */
 @Configuration
 public class IkasanWebAutoConfiguration implements WebMvcConfigurer
 {
-    @Autowired
-    @Qualifier("ikasan.ds")
-    private DataSource ikasands;
-
     @Override
     public void configureViewResolvers(ViewResolverRegistry registry)
     {
@@ -104,9 +78,6 @@ public class IkasanWebAutoConfiguration implements WebMvcConfigurer
         resolver.setViewClass(JstlView.class);
         registry.viewResolver(resolver);
     }
-
-    @Value("${ikasan.dashboard.extract.enabled:false}")
-    boolean preventLocalAuthentication;
 
     @Bean public AdminController adminController()
     {
@@ -152,94 +123,4 @@ public class IkasanWebAutoConfiguration implements WebMvcConfigurer
         return new WiretapEventsSearchFormController(wiretapService, moduleService);
     }
 
-    @Bean(name = "dashboardUserService")
-    public UserService dashboardUserService(Environment environment)
-    {
-        return new DashboardUserServiceImpl(environment);
-    }
-
-    @Bean
-    public AuthenticationProvider ikasanAuthenticationProvider(Environment environment, SecurityService securityService
-        , @Qualifier("userService") UserService userService, @Qualifier("dashboardUserService") UserService dashboardUserService){
-
-        AuthenticationProviderFactory authenticationProviderFactory = new ModuleAuthenticationProviderFactoryImpl(userService
-            ,dashboardUserService,securityService, environment);
-        AuthenticationService authenticationService = new AuthenticationServiceImpl(authenticationProviderFactory, securityService);
-        return new CustomAuthenticationProvider(authenticationService);
-    }
-
-    @Bean
-    public PasswordEncoder passwordEncoder()
-    {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
-
-    @Bean
-    @DependsOn("entityManagerFactory")
-    public SecurityDao securityDao(){
-        HibernateSecurityDaoImpl securityDao = new HibernateSecurityDaoImpl();
-        return securityDao;
-    }
-
-    @Bean
-    @DependsOn("entityManagerFactory")
-    public UserDao userDao(){
-        HibernateUserDaoImpl userDao = new HibernateUserDaoImpl();
-        return userDao;
-    }
-
-    @Bean
-    @DependsOn("entityManagerFactory")
-    public AuthorityDao authorityDao(){
-        HibernateAuthorityDaoImpl hibernateAuthorityDao = new HibernateAuthorityDaoImpl();
-        return hibernateAuthorityDao;
-    }
-
-    @Bean
-    public SecurityService securityService(SecurityDao securityDao)
-    {
-        return new SecurityServiceImpl(securityDao);
-    }
-
-    @Bean(name = "userService")
-    public UserService userService(UserDao userDao, SecurityService securityService, PasswordEncoder passwordEncoder)
-    {
-        return new UserServiceImpl(userDao, securityService, passwordEncoder, this.preventLocalAuthentication);
-    }
-
-    @Bean(name = "entityManagerFactory") // todo work out why we need a been named entity manager factory in the context
-    public LocalContainerEntityManagerFactoryBean entityManagerFactory(@Qualifier("ikasan.ds")DataSource dataSource
-        , JpaVendorAdapter jpaVendorAdapter, @Qualifier("platformJpaProperties") Properties platformJpaProperties) {
-        LocalContainerEntityManagerFactoryBean localContainerEntityManagerFactoryBean
-            = new LocalContainerEntityManagerFactoryBean();
-        localContainerEntityManagerFactoryBean.setDataSource(dataSource);
-        localContainerEntityManagerFactoryBean.setJpaVendorAdapter(jpaVendorAdapter);
-        localContainerEntityManagerFactoryBean.setJpaProperties(platformJpaProperties);
-        localContainerEntityManagerFactoryBean.setPersistenceUnitName("security");
-        localContainerEntityManagerFactoryBean.setPersistenceXmlLocation("classpath:security-persistence.xml");
-        localContainerEntityManagerFactoryBean.setEntityManagerFactoryInterface(jakarta.persistence.EntityManagerFactory.class);
-
-        return localContainerEntityManagerFactoryBean;
-    }
-
-    @Bean
-    public JpaVendorAdapter jpaVendorAdapter() {
-        HibernateJpaVendorAdapter hibernateJpaVendorAdapter
-            = new HibernateJpaVendorAdapter();
-
-        return hibernateJpaVendorAdapter;
-    }
-
-    @Bean
-    Properties platformJpaProperties() {
-        Properties platformJpaProperties = new Properties();
-        platformJpaProperties.put("hibernate.show_sql", false);
-        platformJpaProperties.put("hibernate.hbm2ddl.auto", "none");
-        platformJpaProperties.put("hibernate.transaction.jta.platform",
-            "org.hibernate.engine.transaction.jta.platform.internal.JBossStandAloneJtaPlatform");
-
-        return platformJpaProperties;
-    }
-
 }
-

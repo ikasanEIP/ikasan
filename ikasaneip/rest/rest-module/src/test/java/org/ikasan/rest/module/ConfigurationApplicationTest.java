@@ -26,6 +26,7 @@ import org.junit.Test;
 import org.junit.internal.matchers.ThrowableCauseMatcher;
 import org.junit.rules.ExpectedException;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
@@ -235,6 +236,29 @@ public class ConfigurationApplicationTest
     }
 
     @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void put_creates_configuration_that_is_not_stored_yet() throws Exception
+    {
+        // createConfiguration.jsp case: the component is configurable but has no stored configuration.
+        // GET returns its default configuration and PUT stores it.
+        Mockito.when(configurationManagement.getConfiguration("consumerConfiguredResourceId")).thenReturn(null);
+
+        MvcResult mvcResult = mockMvc.perform(
+            MockMvcRequestBuilders.put("/rest/configuration").contentType(MediaType.APPLICATION_JSON_VALUE)
+                                  .content(loadDataFile("/data/componentConfig.json"))).andReturn();
+
+        assertEquals(HttpStatus.OK.value(), mvcResult.getResponse().getStatus());
+        ArgumentCaptor<Configuration> saved = ArgumentCaptor.forClass(Configuration.class);
+        Mockito.verify(configurationManagement).saveConfiguration(saved.capture());
+        assertEquals("consumerConfiguredResourceId", saved.getValue().getConfigurationId());
+        assertEquals(false, ((java.util.List) saved.getValue().getParameters()).isEmpty());
+        Mockito.verify(systemEventService).logSystemEvent(
+            Mockito.eq("consumerConfiguredResourceId"),
+            Mockito.startsWith("Configuration Updated OldConfig [null]"),
+            Mockito.anyString());
+    }
+
+    @Test
     @WithMockUser(authorities = "WebServiceAdmin")
     public void testDeleteConfiguration() throws Exception
     {
@@ -289,4 +313,26 @@ public class ConfigurationApplicationTest
         return getClass().getResourceAsStream(fileName);
     }
 
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_delete_configuration() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.delete("/rest/configuration/testConfigId")
+            .contentType(MediaType.APPLICATION_JSON_VALUE));
+        Mockito.verifyNoInteractions(configurationManagement, systemEventService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_delete_configuration() throws Exception
+    {
+        Configuration configuration = new DefaultConfiguration("testConfigId");
+        Mockito.when(configurationManagement.getConfiguration("testConfigId")).thenReturn(configuration);
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.delete("/rest/configuration/testConfigId")
+            .contentType(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(HttpStatus.OK.value(), result.getResponse().getStatus());
+        Mockito.verify(configurationManagement).deleteConfiguration(configuration);
+    }
 }

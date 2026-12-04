@@ -62,7 +62,8 @@ import org.ikasan.rest.module.IkasanRestAutoConfiguration;
 import org.ikasan.systemevent.SystemEventAutoConfiguration;
 import org.ikasan.transaction.IkasanTransactionConfiguration;
 import org.ikasan.web.IkasanWebAutoConfiguration;
-import org.ikasan.web.WebSecurityConfig;
+import org.ikasan.rest.module.security.IkasanSecurityConfiguration;
+import org.ikasan.rest.module.security.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
@@ -87,7 +88,7 @@ import java.util.Map;
         "classpath:security-service-boot-conf.xml",
         "classpath:springapp-servlet-boot.xml",
 } )
-@Import({ ExceptionConfig.class, IkasanTransactionConfiguration.class, IkasanWebAutoConfiguration.class, IkasanModuleAutoConfiguration.class,
+@Import({ ExceptionConfig.class, IkasanTransactionConfiguration.class, IkasanWebAutoConfiguration.class, IkasanSecurityConfiguration.class, IkasanModuleAutoConfiguration.class,
             WebSecurityConfig.class, IkasanRestAutoConfiguration.class, IkasanMonitorAutoConfiguration.class, ErrorReportingAutoConfiguration.class,
             FilterAutoConfiguration.class, ConfigurationServiceAutoConfiguration.class,  SystemEventAutoConfiguration.class, ReplayAutoConfiguration.class,
             WiretapAutoConfiguration.class, HospitalAutoConfiguration.class, ExclusionAutoConfiguration.class})
