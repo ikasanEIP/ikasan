@@ -48,6 +48,7 @@ import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.wiretap.WiretapService;
+import org.ikasan.spec.systemevent.SystemEventService;
 import org.ikasan.flow.event.FlowEventFactory;
 import org.ikasan.spec.security.service.SecurityService;
 import org.ikasan.spec.security.service.UserService;
@@ -145,6 +146,16 @@ public final class ConsoleTestModule
         FlowEvent<String, String> event = new FlowEventFactory().newEvent(eventId, payload);
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
             wiretapService.tapEvent(event, componentName, MODULE_NAME, FLOW_NAME, 60L));
+    }
+
+    /** Records a system event, as the module does when a user changes something. */
+    public void logSystemEvent(String subject, String action, String actor)
+    {
+        SystemEventService<?> systemEventService = ikasanApplication.getBean(SystemEventService.class);
+        PlatformTransactionManager transactionManager =
+            ikasanApplication.getBean("transactionManager", PlatformTransactionManager.class);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+            systemEventService.logSystemEvent(MODULE_NAME, subject, action, actor));
     }
 
     private static Module module(BuilderFactory builderFactory)

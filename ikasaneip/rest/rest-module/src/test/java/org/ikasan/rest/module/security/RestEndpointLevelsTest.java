@@ -90,6 +90,7 @@ public class RestEndpointLevelsTest
         "GET /rest/moduleControl/{moduleName}",
         "GET /rest/moduleControl/{moduleName}/{flowName}",
         "GET /rest/scheduler/",
+        "GET /rest/scheduler/status",
         "GET /rest/scheduler/{moduleName}/{flowName}/{correlationId}",
         "GET /rest/systemEvent/",
         "GET /rest/user/current",

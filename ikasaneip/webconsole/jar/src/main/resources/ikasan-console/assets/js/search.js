@@ -68,3 +68,9 @@ export function pager(result, params) {
 export function withSeconds(localDateTime) {
     return /T\d\d:\d\d$/.test(localDateTime) ? `${localDateTime}:00` : localDateTime;
 }
+
+/** Milliseconds since 1970 for a datetime-local value, read as the browser's local time. */
+export function localDateTimeToMillis(localDateTime) {
+    const time = new Date(withSeconds(localDateTime)).getTime();
+    return Number.isNaN(time) ? null : time;
+}

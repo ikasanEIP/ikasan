@@ -50,23 +50,15 @@ import java.util.Optional;
  * @param title the name shown in the navigation
  * @param level the REST authorisation level the page needs, {@code read} or {@code write}; the browser hides the page
  *              from users without it
- * @param jspConsolePath where the same page is in the JSP console, or {@code null} once the page has moved to this
- *                       console; a moved page runs the script {@code assets/js/pages/{id}.js}
  */
-public record ConsolePage(String id, String title, String level, String jspConsolePath)
+public record ConsolePage(String id, String title, String level)
 {
-    /** The pages in navigation order. */
+    /** The pages in navigation order. Each page runs the script {@code assets/js/pages/{id}.js}. */
     public static final List<ConsolePage> PAGES = List.of(
-        new ConsolePage("modules", "Modules", "read", null),
-        new ConsolePage("wiretap", "Wiretap events", "read", null),
-        new ConsolePage("system-events", "System events", "read", "/admin/systemEvents/search.htm"),
-        new ConsolePage("scheduler", "Scheduler", "read", "/admin/viewScheduler.htm"));
-
-    /** Whether the page has moved to this console. Pages that have not yet link to the JSP console instead. */
-    public boolean migrated()
-    {
-        return jspConsolePath == null;
-    }
+        new ConsolePage("modules", "Modules", "read"),
+        new ConsolePage("wiretap", "Wiretap events", "read"),
+        new ConsolePage("system-events", "System events", "read"),
+        new ConsolePage("scheduler", "Scheduler", "read"));
 
     public static Optional<ConsolePage> find(String id)
     {

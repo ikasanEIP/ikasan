@@ -92,12 +92,15 @@ export function setLoaded(element, loaded) {
 
 const pad = (number) => String(number).padStart(2, '0');
 
-/** A time in milliseconds as local "yyyy-MM-dd HH:mm:ss", or '' when there is none. */
-export function formatTime(milliseconds) {
-    if (milliseconds === null || milliseconds === undefined || milliseconds === '') {
+/**
+ * A time as local "yyyy-MM-dd HH:mm:ss", or '' when there is none. The REST API gives times either as
+ * milliseconds or as ISO 8601 text, depending on the endpoint.
+ */
+export function formatTime(time) {
+    if (time === null || time === undefined || time === '') {
         return '';
     }
-    const date = new Date(Number(milliseconds));
+    const date = new Date(typeof time === 'number' || /^\d+$/.test(String(time)) ? Number(time) : String(time));
     if (Number.isNaN(date.getTime())) {
         return '';
     }

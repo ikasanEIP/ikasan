@@ -151,26 +151,14 @@ public class ConsoleControllerTest
     }
 
     @Test
-    public void moved_page_runs_its_own_script()
-    {
-        String html = renderUnchecked("/console/modules");
-        assertTrue(html, html.contains("<div id=\"page-body\""));
-        assertTrue(html, html.contains("<script type=\"module\" src=\"/my-module/console/assets/js/pages/modules.js\"></script>"));
-        assertFalse(html, html.contains("old console"));
-    }
-
-    @Test
-    public void page_that_has_not_moved_links_to_the_jsp_console()
+    public void every_page_runs_its_own_script()
     {
         for (ConsolePage page : ConsolePage.PAGES)
         {
-            if (page.migrated())
-            {
-                continue;
-            }
             String html = renderUnchecked("/console/" + page.id());
-            assertTrue(html, html.contains("href=\"/my-module" + page.jspConsolePath() + "\""));
-            assertFalse(html, html.contains("page-body"));
+            assertTrue(html, html.contains("<div id=\"page-body\""));
+            assertTrue(html, html.contains("<script type=\"module\" src=\"/my-module/console/assets/js/pages/" + page.id()
+                + ".js\"></script>"));
         }
     }
 
@@ -208,7 +196,8 @@ public class ConsoleControllerTest
     public void assets_are_served() throws Exception
     {
         for (String asset : new String[] { "js/app.js", "js/api.js", "js/roles.js", "js/user.js", "js/dom.js",
-            "js/configuration.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js", "css/console.css", "img/ikasan.svg" })
+            "js/configuration.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js",
+            "js/pages/system-events.js", "js/pages/scheduler.js", "css/console.css", "img/ikasan.svg" })
         {
             mockMvc.perform(get("/console/assets/" + asset)).andExpect(status().isOk());
         }
