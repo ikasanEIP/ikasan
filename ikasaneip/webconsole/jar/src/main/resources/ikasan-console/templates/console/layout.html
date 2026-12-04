@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="ikasan-context-path" th:content="@{/}">
+    <meta name="ikasan-module" th:content="${moduleName}">
     <meta name="_csrf" th:content="${csrfToken}">
     <meta name="_csrf_header" th:content="${csrfHeaderName}">
     <title th:text="${moduleName != null ? title + ' · ' + moduleName + ' · Ikasan' : title + ' · Ikasan'}">Ikasan</title>

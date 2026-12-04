@@ -159,6 +159,16 @@ One commit per area, in this order. Each area adds its front-end tests and is co
 Done when: every row of the feature mapping table, except the decommissioned user pages and housekeeping buttons, works in the new console
 for each role, and is covered by front-end tests.
 
+- Done (1, modules): `/console/modules` shows the module, a flow (`?flow=`) or a flow element (`?flow=&element=`).
+  Flow control, startup type, module, flow, component and invoker configuration (typed fields; lists and maps as
+  JSON), and wiretap triggers. Module activation is shown to admin-level users only, because `/activator` is admin
+  level. Pages that have moved run `assets/js/pages/{id}.js` from the shared page template. The header now wraps on
+  narrow screens. Browser tests: `ModulesPageTest`, 15 tests.
+- Found: on H2 2.x, saving a stored configuration fails unless the JDBC URL has `NON_KEYWORDS=VALUE` (Hibernate
+  writes the `Value` column unquoted). Most archetypes set it; the builder-pattern sample and some archetypes do
+  not, so configuration saves fail there in the JSP console too. The browser test module sets it. Not fixed here.
+- Not ported: the JSP flow element page showed the invoker type, which `/rest/metadata` does not return.
+
 ### Front-end tests
 - **Tool:** Playwright for Java, run from JUnit, driving headless Chromium. It keeps the build Maven-only: no Node.js toolchain.
 - **What runs:** a small Spring Boot test application with an in-memory H2 database, a test flow and seeded users
