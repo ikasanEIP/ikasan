@@ -168,6 +168,12 @@ for each role, and is covered by front-end tests.
   writes the `Value` column unquoted). Most archetypes set it; the builder-pattern sample and some archetypes do
   not, so configuration saves fail there in the JSP console too. The browser test module sets it. Not fixed here.
 - Not ported: the JSP flow element page showed the invoker type, which `/rest/metadata` does not return.
+- Done (2, wiretap): `/console/wiretap` searches by flow, component, event id, payload id, payload content and
+  time, newest first, 20, 50 or 100 a page. The search is kept in the address bar, so reload, back and the link
+  back from an event keep it. One event (`?event=`) shows its details and payload; JSON and XML payloads are
+  indented in the browser (the JSP page did this only for XML, and failed for valid XML) and can be shown as stored.
+  Payloads are always shown as text. Browser tests: `WiretapPageTest`, 7 tests, with events stored through
+  `WiretapService` by the test module.
 
 ### Front-end tests
 - **Tool:** Playwright for Java, run from JUnit, driving headless Chromium. It keeps the build Maven-only: no Node.js toolchain.

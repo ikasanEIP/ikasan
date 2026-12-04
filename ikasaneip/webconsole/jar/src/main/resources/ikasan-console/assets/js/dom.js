@@ -89,3 +89,18 @@ export function setLoaded(element, loaded) {
     element.dataset.loaded = loaded ? 'true' : 'false';
     element.setAttribute('aria-busy', loaded ? 'false' : 'true');
 }
+
+const pad = (number) => String(number).padStart(2, '0');
+
+/** A time in milliseconds as local "yyyy-MM-dd HH:mm:ss", or '' when there is none. */
+export function formatTime(milliseconds) {
+    if (milliseconds === null || milliseconds === undefined || milliseconds === '') {
+        return '';
+    }
+    const date = new Date(Number(milliseconds));
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+        + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}

@@ -46,6 +46,9 @@ import org.ikasan.builder.IkasanApplicationFactory;
 import org.ikasan.builder.ModuleBuilder;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
+import org.ikasan.spec.flow.FlowEvent;
+import org.ikasan.spec.wiretap.WiretapService;
+import org.ikasan.flow.event.FlowEventFactory;
 import org.ikasan.spec.security.service.SecurityService;
 import org.ikasan.spec.security.service.UserService;
 import org.ikasan.spec.security.model.IkasanPrincipal;
@@ -69,6 +72,8 @@ public final class ConsoleTestModule
     public static final String MODULE_NAME = "ui-test-module";
 
     public static final String CONTEXT_PATH = "/ui-test";
+
+    public static final String FLOW_NAME = "Scheduled Flow";
 
     /** Seeded by the Ikasan database set-up, with the {@code ALL} authority. */
     public static final TestUser ADMIN = new TestUser("admin", "admin", null);
@@ -127,10 +132,25 @@ public final class ConsoleTestModule
         return baseUrl + path.replaceFirst("^/+", "");
     }
 
+    /**
+     * Stores a wiretap event for the test flow, as a wiretap trigger would. Tests share the module, so each test
+     * should use its own event ids and payloads.
+     */
+    @SuppressWarnings("unchecked")
+    public void tapEvent(String componentName, String eventId, String payload)
+    {
+        WiretapService<FlowEvent, ?, Long> wiretapService = ikasanApplication.getBean(WiretapService.class);
+        PlatformTransactionManager transactionManager =
+            ikasanApplication.getBean("transactionManager", PlatformTransactionManager.class);
+        FlowEvent<String, String> event = new FlowEventFactory().newEvent(eventId, payload);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+            wiretapService.tapEvent(event, componentName, MODULE_NAME, FLOW_NAME, 60L));
+    }
+
     private static Module module(BuilderFactory builderFactory)
     {
         ModuleBuilder moduleBuilder = builderFactory.getModuleBuilder(MODULE_NAME).withDescription("Console browser tests");
-        Flow flow = moduleBuilder.getFlowBuilder("Scheduled Flow")
+        Flow flow = moduleBuilder.getFlowBuilder(FLOW_NAME)
             .withDescription("Runs once a year")
             .consumer("Scheduled Consumer", builderFactory.getComponentBuilder().scheduledConsumer()
                 .setCronExpression("0 0 0 1 1 ?")
