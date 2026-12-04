@@ -65,6 +65,10 @@ public class ModulesPageTest
 
     private static final String PRODUCER = "Dev Null Producer";
 
+    private static final String ORDER_FLOW = "Order Flow";
+
+    private static final String CONVERTER = "Order Converter";
+
     private static final Locator.GetByLabelOptions EXACT = new Locator.GetByLabelOptions().setExact(true);
 
     @Rule
@@ -184,13 +188,80 @@ public class ModulesPageTest
     // ---- flow view ----
 
     @Test
-    public void flow_lists_its_elements_in_the_order_events_pass_through_them()
+    public void flow_lists_its_components_in_the_order_events_pass_through_them()
     {
         Page page = openFlow(VIEWER);
-        Locator names = page.locator("#flow-elements tbody tr td:first-child");
+        Locator names = page.locator("#flow-elements tbody tr td:nth-child(2)");
         assertThat(names).hasText(new String[] { CONSUMER, PRODUCER });
         assertThat(page.locator("#flow-elements tbody tr").first()).containsText("Consumer");
         assertThat(page.locator("#flow-elements tbody tr").first()).containsText("yes");
+        assertThat(page.locator("#flow-elements tbody tr").last()).containsText("end of flow");
+    }
+
+    @Test
+    public void flow_lists_each_route_of_a_router_after_the_router()
+    {
+        Page page = open(VIEWER, "?flow=" + encode(ORDER_FLOW));
+        assertThat(page.locator("#flow-elements th")).hasText(
+            new String[] { "Step", "Component", "Type", "Implementation", "Next", "Own configuration" });
+        assertThat(page.locator("#flow-elements tbody tr td:first-child")).hasText(new String[] { "1", "2", "3", "4", "5", "6" });
+        assertThat(page.locator("#flow-elements tbody tr td:nth-child(2)")).hasText(new String[] {
+            "Order Consumer", "Order Filter", CONVERTER, "Order Router", "Large Order Producer", "Small Order Producer" });
+        assertThat(page.locator("#flow-elements tbody tr td:nth-child(3)")).hasText(new String[] {
+            "Consumer", "Filter", "Converter", "SingleRecipientRouter", "Producer", "Producer" });
+        assertThat(page.locator("#flow-elements tbody tr td:nth-child(4)")).hasText(new String[] {
+            "ScheduledConsumer", "lambda", "OrderConverter", "lambda", "DevNull", "DevNull" });
+        Locator router = page.locator("#flow-elements tbody tr").nth(3);
+        assertThat(router.locator("td:nth-child(5)")).containsText("large: Large Order Producer");
+        assertThat(router.locator("td:nth-child(5)")).containsText("Small Order Producer");
+        assertThat(page.locator("#flow-elements tbody tr td:last-child")).hasText(
+            new String[] { "yes", "no", "yes", "no", "no", "no" });
+    }
+
+    @Test
+    public void write_console_user_goes_from_the_flow_to_a_component_and_sets_both_its_configurations()
+    {
+        Page page = open(OPERATOR, "?flow=" + encode(ORDER_FLOW));
+        page.onDialog(dialog -> dialog.accept());
+        page.locator("#flow-elements tbody td:nth-child(2)").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(CONVERTER)).click();
+        waitUntilLoaded(page);
+        Locator component = section(page, "Component");
+        assertThat(component).containsText("3 of 6");
+        assertThat(component.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Order Filter"))).isVisible();
+        assertThat(component.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Order Router"))).isVisible();
+
+        Locator configuration = section(page, "Component configuration");
+        Locator invoker = section(page, "Invoker configuration");
+        try
+        {
+            assertThat(configuration.getByLabel("currency", EXACT)).hasValue("GBP");
+            configuration.getByLabel("currency", EXACT).fill("EUR");
+            configuration.getByLabel("largeOrderThreshold", EXACT).fill("5000");
+            button(configuration, "Save").click();
+            assertThat(configuration.locator(".form-status")).hasText("Saved.");
+
+            invoker.getByLabel("captureMetrics", EXACT).check();
+            invoker.getByLabel("snapEvent", EXACT).check();
+            button(invoker, "Save").click();
+            assertThat(invoker.locator(".form-status")).hasText("Saved.");
+
+            page.reload();
+            waitUntilLoaded(page);
+            configuration = section(page, "Component configuration");
+            invoker = section(page, "Invoker configuration");
+            assertThat(configuration.getByLabel("currency", EXACT)).hasValue("EUR");
+            assertThat(configuration.getByLabel("largeOrderThreshold", EXACT)).hasValue("5000");
+            assertThat(invoker.getByLabel("captureMetrics", EXACT)).isChecked();
+            assertThat(invoker.getByLabel("snapEvent", EXACT)).isChecked();
+            assertThat(invoker.getByLabel("dynamicConfiguration", EXACT)).not().isChecked();
+        }
+        finally
+        {
+            button(configuration, "Delete stored configuration").click();
+            assertThat(configuration.locator(".form-status")).hasText("Deleted.");
+            button(invoker, "Delete stored configuration").click();
+            assertThat(invoker.locator(".form-status")).hasText("Deleted.");
+        }
     }
 
     @Test
@@ -245,16 +316,20 @@ public class ModulesPageTest
     // ---- flow element view and configuration ----
 
     @Test
-    public void element_shows_its_implementation_and_next_element()
+    public void component_shows_its_implementation_and_the_components_before_and_after_it()
     {
         Page page = openElement(VIEWER, CONSUMER);
-        Locator element = section(page, "Flow element");
+        Locator element = section(page, "Component");
         assertThat(element).containsText("org.ikasan.component.endpoint.quartz.consumer.ScheduledConsumer");
+        assertThat(element).containsText("nothing: this is the consumer");
         element.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(PRODUCER)).click();
         waitUntilLoaded(page);
-        assertThat(section(page, "Flow element")).containsText("nothing: this is the last element");
-        assertThat(section(page, "Component configuration")).hasCount(0);
-        assertThat(section(page, "Invoker configuration")).isVisible();
+        element = section(page, "Component");
+        assertThat(element).containsText("2 of 2");
+        assertThat(element).containsText("nothing: this is the last component");
+        assertThat(element.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(CONSUMER))).isVisible();
+        assertThat(section(page, "Component configuration")).containsText("no configuration of its own");
+        assertThat(section(page, "Invoker configuration").getByLabel("captureMetrics", EXACT)).isVisible();
     }
 
     @Test
@@ -313,7 +388,7 @@ public class ModulesPageTest
     {
         Page page = openElement(OPERATOR, PRODUCER);
         Locator triggers = section(page, "Wiretap triggers");
-        assertThat(triggers.locator("tbody")).containsText("There are no triggers on this element.");
+        assertThat(triggers.locator("tbody")).containsText("There are no triggers on this component.");
 
         page.locator("#trigger-relationship").selectOption("after");
         page.locator("#trigger-ttl").fill("15");
@@ -335,7 +410,7 @@ public class ModulesPageTest
         assertThat(section(page, "Wiretap triggers").locator("tbody tr")).hasCount(1);
         deleteFirstTrigger(page);
         triggers = section(page, "Wiretap triggers");
-        assertThat(triggers.locator("tbody")).containsText("There are no triggers on this element.");
+        assertThat(triggers.locator("tbody")).containsText("There are no triggers on this component.");
     }
 
     private void deleteFirstTrigger(Page page)

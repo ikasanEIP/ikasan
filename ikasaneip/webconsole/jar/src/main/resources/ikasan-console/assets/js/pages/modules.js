@@ -1,5 +1,5 @@
 /*
- * The Modules page: the module and its flows, one flow, or one flow element, chosen by the query string
+ * The Modules page: the module and its flows, one flow and its components, or one component, chosen by the query string
  * (?flow=..., ?flow=...&element=...). Everything comes from the REST API:
  *   GET  rest/metadata/module/{module}                     flows, elements, transitions, startup types
  *   GET  rest/moduleControl/{module}                       flow states
@@ -65,23 +65,49 @@ function breadcrumbs(...items) {
             index === items.length - 1 ? h('span', { 'aria-current': 'page' }, label) : h('a', { href }, label)))));
 }
 
-/** Flow elements in the order events pass through them, starting with the consumer. */
+/**
+ * A flow's components in the order events pass through them, starting with the consumer. After a router, each of
+ * its routes is listed in full before the next one. Components that cannot be reached from the consumer come last.
+ */
 function orderedElements(flow) {
     const byName = new Map(flow.flowElements.map((element) => [element.componentName, element]));
     const ordered = [];
     const seen = new Set();
-    const queue = flow.consumer ? [flow.consumer.componentName] : [];
-    while (queue.length) {
-        const name = queue.shift();
+    const visit = (name) => {
         if (seen.has(name) || !byName.has(name)) {
-            continue;
+            return;
         }
         seen.add(name);
         ordered.push(byName.get(name));
-        (flow.transitions || []).filter((transition) => transition.from === name)
-            .forEach((transition) => queue.push(transition.to));
+        transitionsFrom(flow, name).forEach((transition) => visit(transition.to));
+    };
+    if (flow.consumer) {
+        visit(flow.consumer.componentName);
     }
     return ordered.concat(flow.flowElements.filter((element) => !seen.has(element.componentName)));
+}
+
+/** The class's simple name, or "lambda" for a component written as a lambda, whose class name means nothing. */
+function implementationName(implementingClass) {
+    return /\$\$Lambda/.test(implementingClass || '') ? 'lambda' : simpleName(implementingClass);
+}
+
+function transitionsFrom(flow, name) {
+    return (flow.transitions || []).filter((transition) => transition.from === name);
+}
+
+function transitionsTo(flow, name) {
+    return (flow.transitions || []).filter((transition) => transition.to === name);
+}
+
+/** Links to the components before or after one, with the route name when a router chooses between them. */
+function componentLinks(flow, transitions, end, other) {
+    if (!transitions.length) {
+        return end;
+    }
+    return h('ul', { class: 'plain-list' }, transitions.map((transition) => h('li', {},
+        transition.name && transition.name !== 'default' ? `${transition.name}: ` : '',
+        h('a', { href: pageLink(flow.name, transition[other]) }, transition[other]))));
 }
 
 async function loadModule() {
@@ -228,29 +254,42 @@ async function flowView(user, message) {
             formStatus.textContent = message;
         }
     }
-    const rows = orderedElements(flow).map((element) => [
+    const rows = orderedElements(flow).map((element, index) => [
+        String(index + 1),
         h('a', { href: pageLink(flow.name, element.componentName) }, element.componentName),
         simpleName(element.componentType),
-        h('span', { title: element.implementingClass }, simpleName(element.implementingClass)),
+        h('span', { title: element.implementingClass }, implementationName(element.implementingClass)),
+        componentLinks(flow, transitionsFrom(flow, element.componentName), 'end of flow', 'to'),
         element.configurable ? 'yes' : 'no'
     ]);
     return [
         breadcrumbs(['Modules', pageLink()], [flow.name]),
         h('section', { class: 'panel', 'aria-label': 'Flow' },
             h('h2', {}, flow.name),
+            flow.description ? h('p', {}, flow.description) : null,
             h('div', { class: 'flow-state' }, stateLabel(state),
                 flowActions(flow.name, state, canWrite, user)),
             startup),
-        h('section', { class: 'panel', 'aria-label': 'Flow elements' },
-            h('h2', {}, 'Flow elements'),
-            table(['Name', 'Type', 'Implementation', 'Configurable'], rows, 'This flow has no elements.',
-                { id: 'flow-elements' })),
+        h('section', { class: 'panel', 'aria-label': 'Components' },
+            h('h2', {}, 'Components'),
+            h('p', { class: 'note' }, 'In the order events pass through them, starting with the consumer. '
+                + 'Open a component to see its configuration and its invoker configuration.'),
+            table(['Step', 'Component', 'Type', 'Implementation', 'Next', 'Own configuration'], rows,
+                'This flow has no components.', { id: 'flow-elements' })),
         configurationSection('Flow configuration',
             `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/flow`, canWrite)
     ];
 }
 
-// ---- flow element view ----
+// ---- component view ----
+
+/** The invoker configuration: how the flow calls the component. Every component has one. */
+function invokerSection(componentPath, canWrite) {
+    const section = configurationSection('Invoker configuration', `${componentPath}/invoker`, canWrite);
+    section.querySelector('h2').after(h('p', { class: 'note' },
+        'How the flow calls this component. It is set for each component, whether or not the component has a configuration of its own.'));
+    return section;
+}
 
 function triggerPanel(flow, element, triggers, canWrite, user) {
     const mine = triggers.filter((trigger) =>
@@ -270,12 +309,12 @@ function triggerPanel(flow, element, triggers, canWrite, user) {
 
     const panel = h('section', { class: 'panel', 'aria-label': 'Wiretap triggers' },
         h('h2', {}, 'Wiretap triggers'),
-        table(['When', 'Job', 'Time to live'].concat(canWrite ? ['Actions'] : []), rows, 'There are no triggers on this element.', { id: 'triggers' }));
+        table(['When', 'Job', 'Time to live'].concat(canWrite ? ['Actions'] : []), rows, 'There are no triggers on this component.', { id: 'triggers' }));
 
     if (canWrite) {
         const relationship = h('select', { id: 'trigger-relationship' },
-            h('option', { value: 'before' }, 'Before the element'),
-            h('option', { value: 'after' }, 'After the element'));
+            h('option', { value: 'before' }, 'Before the component'),
+            h('option', { value: 'after' }, 'After the component'));
         const job = h('select', { id: 'trigger-job' },
             TRIGGER_JOBS.map(([value, label]) => h('option', { value }, label)));
         const timeToLive = h('input', { id: 'trigger-ttl', type: 'number', min: '1', step: '1', value: '60' });
@@ -311,26 +350,29 @@ async function elementView(user) {
     const element = flow && flow.flowElements.find((candidate) => candidate.componentName === selectedElement);
     if (!element) {
         return [breadcrumbs(['Modules', pageLink()], [selectedFlow, pageLink(selectedFlow)], [selectedElement]),
-            h('p', { class: 'banner banner-warning' }, `There is no flow element called ${selectedElement}.`)];
+            h('p', { class: 'banner banner-warning' }, `There is no component called ${selectedElement} in this flow.`)];
     }
-    const transitions = (flow.transitions || []).filter((transition) => transition.from === element.componentName);
     const componentPath = `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/${segment(element.componentName)}`;
     return [
         breadcrumbs(['Modules', pageLink()], [flow.name, pageLink(flow.name)], [element.componentName]),
-        h('section', { class: 'panel', 'aria-label': 'Flow element' },
+        h('section', { class: 'panel', 'aria-label': 'Component' },
             h('h2', {}, element.componentName),
             details([
+                ['Step', `${orderedElements(flow).indexOf(element) + 1} of ${flow.flowElements.length}`],
                 ['Type', simpleName(element.componentType)],
                 ['Implementation', h('code', {}, element.implementingClass)],
                 ['Description', element.description],
-                ['Next', transitions.length
-                    ? h('ul', { class: 'plain-list' }, transitions.map((transition) => h('li', {},
-                        transition.name && transition.name !== 'default' ? `${transition.name}: ` : '',
-                        h('a', { href: pageLink(flow.name, transition.to) }, transition.to))))
-                    : 'nothing: this is the last element']
+                ['Previous', componentLinks(flow, transitionsTo(flow, element.componentName),
+                    'nothing: this is the consumer', 'from')],
+                ['Next', componentLinks(flow, transitionsFrom(flow, element.componentName),
+                    'nothing: this is the last component', 'to')]
             ])),
-        element.configurable ? configurationSection('Component configuration', componentPath, canWrite) : null,
-        configurationSection('Invoker configuration', `${componentPath}/invoker`, canWrite),
+        element.configurable
+            ? configurationSection('Component configuration', componentPath, canWrite)
+            : h('section', { class: 'panel', 'aria-label': 'Component configuration' },
+                h('h2', {}, 'Component configuration'),
+                h('p', { class: 'note' }, 'This component has no configuration of its own.')),
+        invokerSection(componentPath, canWrite),
         triggerPanel(flow, element, Array.isArray(triggers) ? triggers : [], canWrite, user)
     ];
 }
