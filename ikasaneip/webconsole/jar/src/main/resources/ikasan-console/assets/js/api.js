@@ -12,6 +12,9 @@ function meta(name) {
     return element ? element.content : null;
 }
 
+/** The name of the module this console belongs to. */
+export const moduleName = meta('ikasan-module');
+
 /** The module's context path, always ending with "/". */
 export const contextPath = meta('ikasan-context-path') || '/';
 
@@ -49,16 +52,21 @@ function headersFor(method, hasBody) {
 }
 
 async function errorMessage(response) {
+    let body = null;
+    try {
+        body = await response.clone().json();
+    } catch (ignored) {
+        // not a JSON error body
+    }
+    // Some endpoints answer 403 with their own message when an action fails, for example a flow that cannot start.
+    if (body && body.errorMessage) {
+        return body.errorMessage;
+    }
     if (response.status === 403) {
         return 'You are not allowed to do this.';
     }
-    try {
-        const body = await response.clone().json();
-        if (body && (body.errorMessage || body.message)) {
-            return body.errorMessage || body.message;
-        }
-    } catch (ignored) {
-        // not a JSON error body
+    if (body && body.message) {
+        return body.message;
     }
     return `The request failed (HTTP ${response.status}).`;
 }
@@ -94,7 +102,15 @@ export async function request(method, path, body) {
         return null;
     }
     const type = response.headers.get('Content-Type') || '';
-    return type.includes('json') ? JSON.parse(text) : text;
+    if (!type.includes('json')) {
+        return text;
+    }
+    try {
+        return JSON.parse(text);
+    } catch (ignored) {
+        // some endpoints return a plain word, such as "activated", labelled as JSON
+        return text;
+    }
 }
 
 export const get = (path) => request('GET', path);

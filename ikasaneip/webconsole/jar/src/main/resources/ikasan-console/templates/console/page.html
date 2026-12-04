@@ -7,9 +7,11 @@
     <div th:replace="~{console/layout :: messages}"></div>
     <section class="content" th:attr="data-page=${page.id}">
         <h1 th:text="${page.title}">Page</h1>
-        <p>This page has not moved to the new console yet.
+        <p th:unless="${page.migrated()}">This page has not moved to the new console yet.
             Use <a th:href="@{${page.jspConsolePath}}">the page in the old console</a>.</p>
+        <div th:if="${page.migrated()}" id="page-body" aria-live="polite"><p class="note">Loading…</p></div>
     </section>
 </main>
+<script th:if="${page.migrated()}" type="module" th:src="@{/console/assets/js/pages/{id}.js(id=${page.id})}"></script>
 </body>
 </html>
