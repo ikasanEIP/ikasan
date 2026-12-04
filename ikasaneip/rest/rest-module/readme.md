@@ -400,6 +400,17 @@ REST endpoints which allow users to manage the platform scheduler and trigger sc
 </p>
 </details>
 
+### GET Scheduler Status
+
+| Parameter                            | Value                                                   |
+|--------------------------------------|---------------------------------------------------------|
+| Request Method                       | GET                                                     |
+| Service Context                      | {module-root-context}/rest/scheduler/status             |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}                                           |
+| Returns                              | HTTP 200 status with the scheduler state                |
+
+Returns `{"state": "running"}`, `{"state": "standby"}` or `{"state": "shutdown"}`. Read level.
+
 ### POST Stop Scheduler (Standby Mode)
 
 | Parameter                            | Value                                                                                |

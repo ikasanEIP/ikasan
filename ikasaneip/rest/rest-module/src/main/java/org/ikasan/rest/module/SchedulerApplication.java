@@ -3,6 +3,7 @@ package org.ikasan.rest.module;
 import org.ikasan.component.endpoint.quartz.consumer.CorrelatingScheduledConsumer;
 import org.ikasan.component.endpoint.quartz.consumer.ScheduledConsumer;
 import org.ikasan.rest.module.dto.ErrorDto;
+import org.ikasan.rest.module.dto.SchedulerStatusDto;
 import org.ikasan.scheduler.ScheduledComponent;
 import org.ikasan.spec.component.endpoint.Consumer;
 import org.ikasan.spec.flow.Flow;
@@ -99,6 +100,29 @@ public class SchedulerApplication
      *                          the correlation ID so that it can be correlated back to the correct dashboard instance
      * @return the response
      */
+    /**
+     * Returns whether the platform scheduler is running, in standby mode or shut down.
+     *
+     * @return ResponseEntity with a SchedulerStatusDto, or an ErrorDto if the scheduler cannot be asked
+     */
+    @RequestMapping(method = RequestMethod.GET,
+                    value = "/status",
+                    produces = { MediaType.APPLICATION_JSON_VALUE })
+    @IkasanRead
+    public ResponseEntity getStatus()
+    {
+        try
+        {
+            String state = platformScheduler.isShutdown() ? SchedulerStatusDto.SHUTDOWN
+                : platformScheduler.isInStandbyMode() ? SchedulerStatusDto.STANDBY : SchedulerStatusDto.RUNNING;
+            return new ResponseEntity(new SchedulerStatusDto(state), HttpStatus.OK);
+        }
+        catch (SchedulerException e)
+        {
+            return new ResponseEntity(new ErrorDto(e.getMessage()), HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @RequestMapping(method = RequestMethod.GET,
                     value = "/{moduleName}/{flowName}/{correlationId}",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
