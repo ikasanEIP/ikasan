@@ -239,7 +239,7 @@ public class ConfigurationApplicationTest
     @WithMockUser(authorities = "WriteBlueConsole")
     public void put_creates_configuration_that_is_not_stored_yet() throws Exception
     {
-        // createConfiguration.jsp case: the component is configurable but has no stored configuration.
+        // the component is configurable but has no stored configuration.
         // GET returns its default configuration and PUT stores it.
         Mockito.when(configurationManagement.getConfiguration("consumerConfiguredResourceId")).thenReturn(null);
 

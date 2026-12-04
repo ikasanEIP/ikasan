@@ -75,7 +75,7 @@ public class WiretapPageTest
     private Page search(TestUser user, String query)
     {
         Page page = browser.login(user);
-        page.navigate(browser.module().url("console/wiretap" + query));
+        page.navigate(browser.module().url("wiretap" + query));
         waitUntilLoaded(page);
         return page;
     }
@@ -103,7 +103,7 @@ public class WiretapPageTest
     private void submitSearch(Page page)
     {
         button(page, "Search").click();
-        page.waitForURL("**/console/wiretap?**");
+        page.waitForURL("**/wiretap?**");
         waitUntilLoaded(page);
     }
 

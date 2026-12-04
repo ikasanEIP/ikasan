@@ -262,7 +262,7 @@ public class RestEndpointSecurityTest
         mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", USER).param("j_password", "wrong").with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/login.jsp?error"));
+            .andExpect(redirectedUrl("/login?error"));
     }
 
     private MockHttpSession login() throws Exception
@@ -275,7 +275,7 @@ public class RestEndpointSecurityTest
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/home.htm"))
+            .andExpect(redirectedUrl("/modules"))
             .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }

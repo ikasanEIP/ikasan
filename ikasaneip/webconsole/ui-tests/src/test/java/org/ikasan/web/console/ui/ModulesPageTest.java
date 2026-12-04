@@ -78,7 +78,7 @@ public class ModulesPageTest
     private Page open(TestUser user, String query)
     {
         Page page = browser.login(user);
-        page.navigate(browser.module().url("console/modules" + query));
+        page.navigate(browser.module().url("modules" + query));
         page.waitForSelector("#page-body[data-loaded=true]");
         return page;
     }
@@ -176,7 +176,7 @@ public class ModulesPageTest
         }
         finally
         {
-            page.evaluate("async () => { const api = await import('../console/assets/js/api.js'); "
+            page.evaluate("async () => { const api = await import('./assets/js/api.js'); "
                 + "await api.put('rest/moduleControl', { moduleName: '" + MODULE_NAME + "', flowName: '" + FLOW
                 + "', action: 'stop' }); }");
         }
@@ -323,13 +323,13 @@ public class ModulesPageTest
             assertThat(page.locator("#startup-type")).hasValue("DISABLED");
             assertThat(page.locator("#startup-comment")).hasValue("Off for the browser test");
             assertThat(section(page, "Startup type").locator("summary")).containsText("disabled");
-            page.navigate(browser.module().url("console/modules"));
+            page.navigate(browser.module().url("modules"));
             waitUntilLoaded(page);
             assertThat(flowRow(page)).containsText("disabled");
         }
         finally
         {
-            page.evaluate("async () => { const api = await import('../console/assets/js/api.js'); "
+            page.evaluate("async () => { const api = await import('./assets/js/api.js'); "
                 + "await api.put('rest/moduleControl/startupMode', { moduleName: '" + MODULE_NAME + "', flowName: '"
                 + FLOW + "', startupType: 'MANUAL', comment: '' }); }");
         }
@@ -561,7 +561,7 @@ public class ModulesPageTest
         assertThat(section(page, "Component").locator("dd").last())
             .hasText(Pattern.compile("before: log\\s*after: log\\s*before: wiretap\\s*after: wiretap"));
 
-        page.navigate(browser.module().url("console/modules?flow=" + encode(FLOW)));
+        page.navigate(browser.module().url("modules?flow=" + encode(FLOW)));
         waitUntilLoaded(page);
         Locator producerRow = page.locator("#flow-elements tbody tr").nth(1);
         assertThat(producerRow.locator("td:nth-child(5)")).containsText("after: wiretap");
@@ -620,7 +620,7 @@ public class ModulesPageTest
     {
         Page page = browser.login(OPERATOR);
         page.setViewportSize(390, 800);
-        page.navigate(browser.module().url("console/modules"));
+        page.navigate(browser.module().url("modules"));
         waitUntilLoaded(page);
         assertThat(page.locator(".console-nav")).isHidden();
         button(page, "Toggle navigation").click();
