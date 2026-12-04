@@ -58,7 +58,7 @@ public record ConsolePage(String id, String title, String level, String jspConso
     /** The pages in navigation order. */
     public static final List<ConsolePage> PAGES = List.of(
         new ConsolePage("modules", "Modules", "read", null),
-        new ConsolePage("wiretap", "Wiretap events", "read", "/events/search.htm"),
+        new ConsolePage("wiretap", "Wiretap events", "read", null),
         new ConsolePage("system-events", "System events", "read", "/admin/systemEvents/search.htm"),
         new ConsolePage("scheduler", "Scheduler", "read", "/admin/viewScheduler.htm"));
 
