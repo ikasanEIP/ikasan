@@ -106,9 +106,13 @@ public class WebSecurityConfig {
     /** The old JSP console has inline styles, so only scripts are restricted. */
     static final String DEFAULT_CONTENT_SECURITY_POLICY = "script-src 'self'";
 
-    /** The console has no inline scripts or styles and loads nothing from other sites. */
+    /**
+     * The console has no inline scripts or styles and loads nothing from other sites. Images may also be
+     * {@code data:} URLs, which Bootstrap's stylesheet uses to draw check marks and arrows in form controls.
+     */
     static final String CONSOLE_CONTENT_SECURITY_POLICY =
-        "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+        "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+            + "frame-ancestors 'self'";
 
     static final String SESSION_COOKIE_SAME_SITE_PROPERTY = "server.servlet.session.cookie.same-site";
 

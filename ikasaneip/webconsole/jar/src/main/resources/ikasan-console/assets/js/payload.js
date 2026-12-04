@@ -97,7 +97,7 @@ export function payloadView(text) {
     let showingIndented = true;
     const toggle = h('button', {
         type: 'button',
-        class: 'button small',
+        class: 'btn btn-sm btn-outline-secondary',
         'aria-pressed': 'false',
         onclick: () => {
             showingIndented = !showingIndented;
@@ -107,6 +107,7 @@ export function payloadView(text) {
         }
     }, 'Show as stored');
     return h('div', {},
-        h('div', { class: 'actions' }, h('span', { class: 'note' }, `${indented.format}, indented for reading.`), toggle),
+        h('div', { class: 'actions d-flex align-items-center gap-2 mb-2' },
+            h('span', { class: 'note text-body-secondary small' }, `${indented.format}, indented for reading.`), toggle),
         content);
 }

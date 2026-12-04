@@ -5,40 +5,30 @@
  *   GET  rest/scheduler/           the triggers
  *   POST rest/scheduler/standby, rest/scheduler/resume (write)
  */
-import { get, post, showError, clearError } from '../api.js';
+import { get, post, showError } from '../api.js';
+import { act } from '../actions.js';
 import { consoleUser } from '../user.js';
 import { hasLevel } from '../roles.js';
-import { h, replace, table, details, formatTime, stateLabel, setLoaded } from '../dom.js';
+import { h, replace, table, formatTime, stateLabel, setLoaded, card } from '../dom.js';
 
 const root = document.getElementById('page-body');
-
-async function act(user, operation) {
-    setLoaded(root, false);
-    clearError();
-    try {
-        await operation();
-    } catch (error) {
-        showError(error);
-    }
-    await render(user);
-}
 
 function controls(user, state) {
     if (!hasLevel(user, 'write') || state === 'shutdown') {
         return null;
     }
     if (state === 'standby') {
-        return h('button', { type: 'button', class: 'button primary', onclick: () => act(user, () => post('rest/scheduler/resume')) },
+        return h('button', { type: 'button', class: 'btn btn-primary', onclick: () => act(() => post('rest/scheduler/resume'), { successMessage: 'The scheduler is running again.' }) },
             'Resume scheduler');
     }
     return h('button', {
         type: 'button',
-        class: 'button danger',
+        class: 'btn btn-outline-danger',
         onclick: () => {
             if (!window.confirm('Put the scheduler in standby? No scheduled job runs until it is resumed.')) {
                 return null;
             }
-            return act(user, () => post('rest/scheduler/standby'));
+            return act(() => post('rest/scheduler/standby'), { successMessage: 'The scheduler is in standby.' });
         }
     }, 'Put scheduler in standby');
 }
@@ -66,7 +56,7 @@ async function render(user) {
             .slice()
             .sort((a, b) => `${a.group}.${a.name}`.localeCompare(`${b.group}.${b.name}`))
             .map((trigger) => [
-                h('span', {}, trigger.name, h('br'), h('span', { class: 'note' }, trigger.group)),
+                h('span', {}, trigger.name, h('br'), h('span', { class: 'note small text-body-secondary' }, trigger.group)),
                 trigger.jobName,
                 schedule(trigger),
                 h('span', { class: 'nowrap' }, formatTime(trigger.nextFireTime)),
@@ -74,17 +64,15 @@ async function render(user) {
                 trigger.timeZone || ''
             ]);
         replace(root,
-            h('section', { class: 'panel', 'aria-label': 'Scheduler' },
-                h('h2', {}, 'State'),
+            card({ label: 'Scheduler', title: 'State' },
                 h('div', { class: 'flow-state' }, stateLabel(state), controls(user, state)),
                 state === 'standby'
-                    ? h('p', { class: 'note' }, 'No scheduled job runs while the scheduler is in standby.') : null),
-            h('section', { class: 'panel', 'aria-label': 'Triggers' },
-                h('h2', {}, 'Triggers'),
+                    ? h('p', { class: 'note text-body-secondary mt-3 mb-0' }, 'No scheduled job runs while the scheduler is in standby.') : null),
+            card({ label: 'Triggers', title: 'Triggers' },
                 table(['Trigger', 'Job', 'Schedule', 'Next run', 'Previous run', 'Time zone'], rows,
                     state === 'shutdown' ? 'The scheduler has shut down.' : 'There are no triggers.', { id: 'triggers' })));
     } catch (error) {
-        replace(root, h('p', { class: 'note' }, 'The scheduler could not be loaded.'));
+        replace(root, h('p', { class: 'note text-body-secondary' }, 'The scheduler could not be loaded.'));
         showError(error);
     } finally {
         setLoaded(root, true);

@@ -41,6 +41,7 @@
 package org.ikasan.web.console;
 
 import org.ikasan.spec.module.ModuleService;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -52,6 +53,11 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.spring6.templateresolver.SpringResourceTemplateResolver;
 import org.thymeleaf.spring6.view.ThymeleafViewResolver;
 import org.thymeleaf.templatemode.TemplateMode;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.Properties;
 
 /**
  * The browser console under {@code /console/}.
@@ -68,6 +74,11 @@ public class ConsoleConfiguration implements WebMvcConfigurer
     static final String TEMPLATES = "classpath:/ikasan-console/templates/";
 
     static final String ASSETS = "classpath:/ikasan-console/assets/";
+
+    /** Bootstrap, from the org.webjars:bootstrap jar, is served under /console/assets/vendor/bootstrap/. */
+    static final String BOOTSTRAP_PATHS = "/console/assets/vendor/bootstrap/**";
+
+    static final String BOOTSTRAP_POM_PROPERTIES = "META-INF/maven/org.webjars/bootstrap/pom.properties";
 
     @Bean
     public ConsoleController ikasanConsoleController(ObjectProvider<ModuleService> moduleService)
@@ -101,6 +112,26 @@ public class ConsoleConfiguration implements WebMvcConfigurer
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry)
     {
+        registry.addResourceHandler(BOOTSTRAP_PATHS).addResourceLocations(bootstrapLocation());
         registry.addResourceHandler("/console/assets/**").addResourceLocations(ASSETS);
+    }
+
+    /** Where the Bootstrap webjar keeps its files. The folder is named after the version, which is read from the jar. */
+    static String bootstrapLocation()
+    {
+        Properties properties = new Properties();
+        try (InputStream input = ConsoleConfiguration.class.getClassLoader().getResourceAsStream(BOOTSTRAP_POM_PROPERTIES))
+        {
+            if (input == null)
+            {
+                throw new IllegalStateException("The console needs org.webjars:bootstrap, which is not on the classpath");
+            }
+            properties.load(input);
+        }
+        catch (IOException e)
+        {
+            throw new UncheckedIOException("Cannot read " + BOOTSTRAP_POM_PROPERTIES, e);
+        }
+        return "classpath:/META-INF/resources/webjars/bootstrap/" + properties.getProperty("version") + "/";
     }
 }

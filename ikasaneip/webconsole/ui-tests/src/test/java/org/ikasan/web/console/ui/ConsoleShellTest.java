@@ -173,7 +173,8 @@ public class ConsoleShellTest
     public void console_pages_have_a_strict_content_security_policy()
     {
         Response response = browser.page().navigate(browser.module().url("console/login"));
-        assertEquals("default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+        assertEquals("default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+            + "frame-ancestors 'self'",
             response.headerValue("content-security-policy"));
     }
 
