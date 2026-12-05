@@ -158,4 +158,4 @@ The profiles are defined in [pom.xml](pom.xml).
 | `release-sign-artifacts` | no | GPG signing for release deployment |
 
 The `archetype-it` profile is defined separately in [developer/mvn-archetype/pom.xml](developer/mvn-archetype/pom.xml).
-The `webconsole-ui-tests` profile, defined in [webconsole/pom.xml](webconsole/pom.xml), adds the console's browser tests.
+The `webconsole-ui-tests` profile, defined in [webconsole/pom.xml](webconsole/pom.xml), adds the console's browser tests. CI runs them in a separate job.
