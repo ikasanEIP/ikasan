@@ -13,8 +13,19 @@ mvn --file ikasaneip/pom.xml install -Pci,webconsole-ui-tests -pl webconsole/ui-
 ```
 
 On the first run Playwright downloads Chromium (about 150 MB) to its cache (`~/Library/Caches/ms-playwright` on
-macOS, `~/.cache/ms-playwright` on Linux). On Linux, Chromium also needs some system libraries; Playwright's
-`install-deps` command installs them.
+macOS, `~/.cache/ms-playwright` on Linux). On Linux, Chromium also needs some system libraries. The `install-chromium`
+execution installs Chromium and, on Linux, those libraries (through `sudo apt-get`):
+
+```bash
+mvn --file ikasaneip/pom.xml exec:java@install-chromium -Pci,webconsole-ui-tests -pl webconsole/ui-tests
+```
+
+## In CI
+
+Travis runs these tests in their own job, "Console Browser Tests", next to the main build (see
+[.travis.yml](../../../.travis.yml)). The job installs the modules the tests need without running their tests, runs
+`exec:java@install-chromium`, then runs `verify` on this module. Chromium is kept in Travis's cache
+(`$HOME/.cache/ms-playwright`). A failing browser test fails the build.
 
 ## What runs
 
