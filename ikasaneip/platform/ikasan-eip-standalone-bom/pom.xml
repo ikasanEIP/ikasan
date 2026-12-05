@@ -561,18 +561,6 @@
                 <version>${version.org.springframework}</version>
             </dependency>
 
-            <dependency>
-                <groupId>jakarta.servlet.jsp.jstl</groupId>
-                <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-                <version>${version.jakarta.servlet.jsp.jstl}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.glassfish.web</groupId>
-                <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-                <version>${version.glassfish.jakarta.servlet.jsp.jstl}</version>
-            </dependency>
-
 
             <dependency>
                 <groupId>geronimo-spec</groupId>
@@ -649,12 +637,6 @@
             <dependency>
                 <groupId>org.springframework.security</groupId>
                 <artifactId>spring-security-ldap</artifactId>
-                <version>${version.org.springframework.security}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.security</groupId>
-                <artifactId>spring-security-taglibs</artifactId>
                 <version>${version.org.springframework.security}</version>
             </dependency>
 
@@ -747,24 +729,6 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-starter-logging</artifactId>
                 <version>${version.org.springboot}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-js</artifactId>
-                <version>${version.org.springframework.webflow-spring-js}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-webflow</artifactId>
-                <version>${version.org.springframework.webflow}</version>
-            </dependency>
-
-            <dependency>
-                <groupId>org.springframework.webflow</groupId>
-                <artifactId>spring-binding</artifactId>
-                <version>${version.org.springframework.webflow}</version>
             </dependency>
 
             <dependency>

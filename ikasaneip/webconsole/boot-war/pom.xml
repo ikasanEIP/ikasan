@@ -56,6 +56,8 @@
     <artifactId>ikasan-webconsole-boot-war</artifactId>
     <packaging>jar</packaging>
     <name>ikasan :: boot :: webconsole : war</name>
+    <description>Kept so that modules that depend on it still build. It has no content of its own since the JSP console
+        was removed (IKASAN-2840): it brings in the web console, ikasan-webconsole-jar, and the REST module.</description>
 
     <dependencies>
 
@@ -67,16 +69,6 @@
         <dependency>
             <groupId>org.ikasan</groupId>
             <artifactId>ikasan-webconsole-jar</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>jakarta.servlet.jsp.jstl</groupId>
-            <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.glassfish.web</groupId>
-            <artifactId>jakarta.servlet.jsp.jstl</artifactId>
         </dependency>
 
         <dependency>

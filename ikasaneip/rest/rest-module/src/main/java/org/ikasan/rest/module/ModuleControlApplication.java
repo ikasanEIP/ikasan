@@ -12,7 +12,9 @@ import org.ikasan.spec.flow.Flow;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
+import org.ikasan.rest.module.security.IkasanRead;
+import org.ikasan.rest.module.security.IkasanWrite;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -51,7 +53,7 @@ public class ModuleControlApplication
      * @return A ResponseEntity object indicating the success or failure of the flow state change.
      */
     @RequestMapping(method = RequestMethod.PUT)
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity changeFlowState(@RequestBody ChangeFlowStateDto changeFlowStateDto)
     {
         try
@@ -91,7 +93,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/startupMode")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity changeFlowStartupMode(
         @RequestBody ChangeFlowStartupModeDto changeFlowStartupModeDto)
     {
@@ -132,7 +134,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/startupMode/allFlows")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanWrite
     public ResponseEntity changeAllFlowStartupMode(
         @RequestBody ChangeFlowStartupModeDto changeFlowStartupModeDto)
     {
@@ -177,7 +179,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.GET,
         value = "/startupMode/{moduleName}/{flowName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getStartupMode(@PathVariable("moduleName") String moduleName,
                                   @PathVariable("flowName") String flowName)
     {
@@ -203,7 +205,7 @@ public class ModuleControlApplication
     @RequestMapping(method = RequestMethod.GET,
         value = "/{moduleName}/{flowName}",
         produces = "application/json")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getFlow(@PathVariable("moduleName") String moduleName,
         @PathVariable("flowName") String flowName)
     {
@@ -234,7 +236,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.GET,
         value = "/{moduleName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getModule(@PathVariable("moduleName") String moduleName)
     {
         Module<Flow> module = moduleService.getModule(moduleName);
@@ -263,7 +265,7 @@ public class ModuleControlApplication
     @SuppressWarnings("unchecked")
     @RequestMapping(method = RequestMethod.GET,
         value = "/contextListenersState/{moduleName}/{flowName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public String getContextListenersState(@PathVariable("moduleName") String moduleName,
         @PathVariable("flowName") String flowName)
     {
@@ -286,7 +288,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/controlContextListenersState/{moduleName}/{flowName}/{user}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity controlContextListenersState(@PathVariable("moduleName") String moduleName,
         @PathVariable("flowName") String flowName, @PathVariable("user") String user, @RequestBody String action)
     {
@@ -328,7 +330,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.PUT,
         value = "/activator")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity activator(@RequestBody ModuleActivationDto moduleActivationDto)
     {
         try
@@ -366,7 +368,7 @@ public class ModuleControlApplication
      */
     @RequestMapping(method = RequestMethod.GET,
         value = "/isActivated/{moduleName}")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public String isActivated(@PathVariable("moduleName") String moduleName)
     {
         Module<Flow> module = moduleService.getModule(moduleName);

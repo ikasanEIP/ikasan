@@ -19,6 +19,9 @@ For how the runtime works (event lifecycle, failure handling, transactions), rea
 - **JDK 25 or later.** `ikasaneip/pom.xml` sets `maven.compiler.source`/`target` to 25, and CI runs OpenJDK 26.
 - **Maven 3.9.x.** CI uses 3.9.16.
 - See [.travis.yml](.travis.yml) for the CI definition.
+- **Local builds:** `.settings.xml` only works on Travis: its `localRepository` is `/home/travis/.m2/repository`.
+  Locally, leave out `--settings .settings.xml` so Maven uses your own `~/.m2/settings.xml`, and build with JDK 25
+  (on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 25)`).
 
 ## Build commands
 
@@ -31,6 +34,11 @@ mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Dmaven.java
 # Archetype integration tests: install what the archetypes need, then generate and build each archetype
 mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,archetype-it -pl developer/mvn-archetype -am -B -V
 mvn --file ikasaneip/developer/mvn-archetype/pom.xml --settings .settings.xml clean verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Parchetype-it -B -V
+
+# Console browser tests: install what they need, install Chromium and its system libraries, then run them
+mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,webconsole-ui-tests -pl webconsole/ui-tests -am -B -V
+mvn --file ikasaneip/pom.xml --settings .settings.xml exec:java@install-chromium -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
+mvn --file ikasaneip/pom.xml --settings .settings.xml verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
 ```
 
 To build one module and the modules it depends on, use Maven's standard `-pl <path> -am` flags with the same
@@ -63,6 +71,12 @@ From [CONTRIBUTING.md](CONTRIBUTING.md):
   macOS ignores case, but GitHub and Linux CI do not.
 - **`ikasaneip/documentation` is legacy.** It holds old DocBook guides that are not built. Do not update it. Current docs are Markdown next to each module.
 - **Several Developer Guide screenshots and listings date from Ikasan 3.1.0.** Check them against the code before relying on them.
+- **The web console's browser tests are not in the default build.** They need the `webconsole-ui-tests` profile
+  (`-Pci,webconsole-ui-tests -pl webconsole/ui-tests`), and Playwright downloads Chromium on the first run.
+  CI runs them in a separate Travis job, "Console Browser Tests".
+- **The console's JavaScript has no build step.** Files under `webconsole/jar/src/main/resources/ikasan-console/assets/js`
+  are served as they are, as ES modules. Pages must have no inline scripts or styles: the console's Content Security
+  Policy blocks them.
 
 ## Where to look
 
@@ -74,6 +88,8 @@ From [CONTRIBUTING.md](CONTRIBUTING.md):
 | Building flows in code | `ikasaneip/builder`, [IkasanBuilderOverview.md](ikasaneip/builder/jar/IkasanBuilderOverview.md) |
 | Error handling services | `ikasaneip/recovery-manager`, `exclusion`, `error-reporting`, `hospital`, `replay` |
 | Module REST API | `ikasaneip/rest/rest-module`, [readme.md](ikasaneip/rest/rest-module/readme.md) |
+| Security: login, CSRF, REST authorisation levels | `ikasaneip/rest/rest-module` (`org.ikasan.rest.module.security`, `WebSecurityConfig`) |
+| Web console (browser pages at the module's root) | `ikasaneip/webconsole/jar` (`org.ikasan.web.console`, `ikasan-console/` resources), [console-guide.md](ikasaneip/webconsole/docs/console-guide.md); browser tests in `ikasaneip/webconsole/ui-tests` ([README](ikasaneip/webconsole/ui-tests/README.md)) |
 | Database schema changes | `ikasaneip/platform/ikasan-setup` (Liquibase changelogs) |
 | Examples | `ikasaneip/sample/spring-boot` |
 | Testing flows | `ikasaneip/test` (test harness) |

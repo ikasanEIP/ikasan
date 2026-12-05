@@ -43,6 +43,7 @@ package org.ikasan.security.service.authentication;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 
 import java.security.Principal;
@@ -55,7 +56,7 @@ import java.util.List;
  * @author Ikasan Development Team
  *
  */
-public class IkasanAuthentication implements Authentication
+public class IkasanAuthentication implements Authentication, CredentialsContainer
 {
     private static Logger logger = LoggerFactory.getLogger(IkasanAuthentication.class);
 
@@ -185,5 +186,16 @@ public class IkasanAuthentication implements Authentication
     	}
     	
     	return false;
+    }
+
+    /**
+     * Removes the password once authentication has completed, so that it is not kept in the
+     * security context or the HTTP session. Spring Security's {@code ProviderManager} calls this
+     * after a successful authentication.
+     */
+    @Override
+    public void eraseCredentials()
+    {
+        this.credentials = null;
     }
 }

@@ -11,7 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanAdmin;
+import org.ikasan.rest.module.security.IkasanRead;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -54,7 +55,7 @@ public class FileFilterApplication
         value = "/search",
         produces = { MediaType.APPLICATION_JSON_VALUE }
     )
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get(
         @RequestParam(value = "pageNumber", defaultValue = "0") int pageNumber,
         @RequestParam(value = "pageSize", defaultValue = "20") int pageSize,
@@ -76,7 +77,7 @@ public class FileFilterApplication
     @RequestMapping(method = RequestMethod.GET,
                     value = "/",
                     produces = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity get(@RequestParam(value = "id") Integer id)
     {
         FileFilter fileFilter = baseFileTransferDao.findById(id.intValue());
@@ -91,7 +92,7 @@ public class FileFilterApplication
      */
     @RequestMapping(method = RequestMethod.DELETE,
                     value = "/")
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity delete(@RequestParam(value = "id") Integer id)
     {
         FileFilter fileFilter = baseFileTransferDao.findById(id.intValue());
@@ -128,7 +129,7 @@ public class FileFilterApplication
     @RequestMapping(method = RequestMethod.POST,
                     value = "/",
                     consumes = { MediaType.APPLICATION_JSON_VALUE })
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanAdmin
     public ResponseEntity create(@RequestBody FileFilter fileFilter)
     {
         baseFileTransferDao.save(fileFilter);

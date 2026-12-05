@@ -683,4 +683,71 @@ public class ModuleControlApplicationTest
         org.junit.Assert.assertTrue("Response should contain escaped HTML",
             responseContent.contains("&lt;script&gt;"));
     }
+
+    // ---- authorisation levels: read, write, admin ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_can_get_module_flow_states() throws Exception
+    {
+        Flow flow = new TestFlow("test Flow", "testModule", "stopped");
+        Mockito.when(moduleService.getModule("testModule")).thenReturn(new SimpleModule("testModule", null, Arrays.asList(flow)));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/moduleControl/testModule")
+            .accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_change_flow_state() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.put("/rest/moduleControl")
+            .content(createChangeStateDto("start"))
+            .contentType(MediaType.APPLICATION_JSON_VALUE));
+        Mockito.verifyNoInteractions(moduleService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_cannot_change_startup_mode() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.put("/rest/moduleControl/startupMode")
+            .content(createChangeFlowStartupModeDto("manual", "comment"))
+            .contentType(MediaType.APPLICATION_JSON_VALUE));
+        Mockito.verifyNoInteractions(moduleService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_can_change_flow_state() throws Exception
+    {
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.put("/rest/moduleControl")
+            .content(createChangeStateDto("start"))
+            .contentType(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(moduleService).startFlow("testModule", "testFlow", "user");
+    }
+
+    @Test
+    @WithMockUser(authorities = "WriteBlueConsole")
+    public void write_console_user_cannot_activate_module() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.put("/rest/moduleControl/activator")
+            .content(createModuleActivationDto("activate"))
+            .contentType(MediaType.APPLICATION_JSON_VALUE));
+        Mockito.verifyNoInteractions(moduleActivator);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ALL")
+    public void all_user_can_activate_module() throws Exception
+    {
+        ConfiguredModuleImpl module = new ConfiguredModuleImpl("testModule", flowFactory);
+        Mockito.when(moduleService.getModules()).thenReturn(List.of(module));
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.put("/rest/moduleControl/activator")
+            .content(createModuleActivationDto("activate"))
+            .contentType(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(moduleActivator).activate(module);
+    }
 }
