@@ -1,6 +1,6 @@
 # IKASAN-2840: Replace the JSP web console with a REST-only console
 
-Status: **approved, in progress**. Branch `IKASAN-2840-webconsole-rest-migration`, cut from `origin/5.1.x`.
+Status: **done** (phases 1 to 8). Branch `IKASAN-2840-webconsole-rest-migration`, cut from `origin/5.1.x`.
 Decisions D1–D5 were accepted as recommended. User management is dropped from the new console (see below).
 
 ## Goal
@@ -271,6 +271,19 @@ for each role, and is covered by front-end tests.
 - Update `MODULES.md`, `ARCHITECTURE.md` and `AGENTS.md`.
 - `AGENTS.md`: note that `.settings.xml` only works on Travis (its `localRepository` is `/home/travis/.m2/repository`);
   local builds use the developer's own `~/.m2/settings.xml` and JDK 25 (`JAVA_HOME=$(/usr/libexec/java_home -v 25)` on macOS).
+- Done (guide): [console-guide.md](console-guide.md) replaces the Word guide, which is deleted. It covers login, the
+  read/write/admin levels, each page, configuration (stored or not, when a change takes effect), wiretap triggers,
+  settings and what is not in the console. Its screenshots in `images/` were taken from the browser-test module
+  (`ConsoleTestModule`, which seeds wiretap and system events) with Playwright at 1280x800.
+- Done (upgrade notes): a "Web console replaced" section at the top of the root `UpgradePath.md`: old and new
+  addresses, the login and CSRF changes, what each authority allows before and after, removed features, the REST
+  additions and browser-session rules, and the removed, moved and added classes and dependencies.
+- Done (repository docs): `MODULES.md` links the guide; `ARCHITECTURE.md` shows the console in the module map and the
+  deployment diagram, with a short description of the console and the shared security chain; `AGENTS.md` has the
+  local build note, rows for the console and security, and gotchas for the browser tests and the console's
+  scripts. The Developer Guide's quick start no longer mentions the old home page and says its screenshots show the
+  JSP console.
+- Checked: every relative link and anchor in the changed Markdown files resolves. No code changed in this phase.
 
 ## Decisions (accepted)
 
