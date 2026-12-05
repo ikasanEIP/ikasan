@@ -1,6 +1,6 @@
 # IKASAN-2840: Replace the JSP web console with a REST-only console
 
-Status: **done** (phases 1 to 8). Branch `IKASAN-2840-webconsole-rest-migration`, cut from `origin/5.1.x`.
+Status: **done** (phases 1 to 9). Branch `IKASAN-2840-webconsole-rest-migration`, cut from `origin/5.1.x`.
 Decisions D1–D5 were accepted as recommended. User management is dropped from the new console (see below).
 
 ## Goal
@@ -284,6 +284,19 @@ for each role, and is covered by front-end tests.
   scripts. The Developer Guide's quick start no longer mentions the old home page and says its screenshots show the
   JSP console.
 - Checked: every relative link and anchor in the changed Markdown files resolves. No code changed in this phase.
+
+### Phase 9: Browser tests in CI
+- Run the Playwright browser tests (`webconsole/ui-tests`) in Travis, so a console regression fails the build.
+- Done: a new build-stage job, "Console Browser Tests", next to "Build and CI Tests". It installs the modules the
+  tests need with `-DskipTests -am`, installs Chromium and its Linux system libraries, then runs `verify` on the
+  ui-tests module. Running in its own job keeps the main job's time and log as they were.
+- Done: the ui-tests pom has an `exec-maven-plugin` execution, `install-chromium`, that runs Playwright's CLI
+  (`install --with-deps chromium`) from the test classpath, so the Playwright version always matches the tests.
+  It is not bound to a phase. `blockSystemExit` stops the CLI's `System.exit` from ending Maven; a failed install
+  still fails the build.
+- Done: Travis caches `$HOME/.cache/ms-playwright`, so Chromium is downloaded once.
+- Checked locally: the job's three commands pass (53 tests); the logs total about 380 KB, well under the 4 MB limit.
+  The job itself can only be checked on Travis.
 
 ## Decisions (accepted)
 

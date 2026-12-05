@@ -9,6 +9,7 @@ cache:
   directories:
   - $HOME/.m2
   - $HOME/apache-maven-3.9.16
+  - $HOME/.cache/ms-playwright
 
 ## export GPG details
 before_install:
@@ -32,6 +33,15 @@ jobs:
     - stage: build
       name: "Build and CI Tests"
       script: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci  -B -V
+    # The console's browser tests (Playwright, headless Chromium) run in their own job, next to the main build.
+    # Install the modules they need (no tests), install Chromium and the system libraries it needs (sudo apt-get),
+    # then run the tests (see ikasaneip/webconsole/ui-tests/README.md).
+    - stage: build
+      name: "Console Browser Tests"
+      script:
+        - mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,webconsole-ui-tests -pl webconsole/ui-tests -am -B -V
+        - mvn --file ikasaneip/pom.xml --settings .settings.xml exec:java@install-chromium -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
+        - mvn --file ikasaneip/pom.xml --settings .settings.xml verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
     # Each stage runs on a fresh VM, so install the Ikasan modules the archetypes need (no tests), then
     # generate a project from each archetype and build it (see ikasaneip/developer/mvn-archetype/Readme.md).
     # ci must be named with archetype-it as -P switches off the activeByDefault profiles that declare the modules.

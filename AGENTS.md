@@ -34,6 +34,11 @@ mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Dmaven.java
 # Archetype integration tests: install what the archetypes need, then generate and build each archetype
 mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,archetype-it -pl developer/mvn-archetype -am -B -V
 mvn --file ikasaneip/developer/mvn-archetype/pom.xml --settings .settings.xml clean verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Parchetype-it -B -V
+
+# Console browser tests: install what they need, install Chromium and its system libraries, then run them
+mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,webconsole-ui-tests -pl webconsole/ui-tests -am -B -V
+mvn --file ikasaneip/pom.xml --settings .settings.xml exec:java@install-chromium -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
+mvn --file ikasaneip/pom.xml --settings .settings.xml verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
 ```
 
 To build one module and the modules it depends on, use Maven's standard `-pl <path> -am` flags with the same
@@ -67,7 +72,8 @@ From [CONTRIBUTING.md](CONTRIBUTING.md):
 - **`ikasaneip/documentation` is legacy.** It holds old DocBook guides that are not built. Do not update it. Current docs are Markdown next to each module.
 - **Several Developer Guide screenshots and listings date from Ikasan 3.1.0.** Check them against the code before relying on them.
 - **The web console's browser tests are not in the default build.** They need the `webconsole-ui-tests` profile
-  (`-Pci,webconsole-ui-tests -pl webconsole/ui-tests`), and Playwright downloads Chromium on the first run. CI does not run them.
+  (`-Pci,webconsole-ui-tests -pl webconsole/ui-tests`), and Playwright downloads Chromium on the first run.
+  CI runs them in a separate Travis job, "Console Browser Tests".
 - **The console's JavaScript has no build step.** Files under `webconsole/jar/src/main/resources/ikasan-console/assets/js`
   are served as they are, as ES modules. Pages must have no inline scripts or styles: the console's Content Security
   Policy blocks them.

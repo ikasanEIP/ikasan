@@ -61,7 +61,43 @@
         <!-- test-only module: nothing to publish -->
         <maven.deploy.skip>true</maven.deploy.skip>
         <maven.install.skip>true</maven.install.skip>
+        <version.exec.maven.plugin>3.5.0</version.exec.maven.plugin>
     </properties>
+
+    <build>
+        <plugins>
+            <!--
+                Installs Chromium for Playwright, with the system libraries it needs on Linux (through sudo apt-get).
+                Not bound to a phase: CI runs it before the tests with
+                mvn -Pci,webconsole-ui-tests -pl webconsole/ui-tests exec:java@install-chromium
+                Locally the tests download Chromium themselves on the first run.
+            -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${version.exec.maven.plugin}</version>
+                <executions>
+                    <execution>
+                        <id>install-chromium</id>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>com.microsoft.playwright.CLI</mainClass>
+                            <arguments>
+                                <argument>install</argument>
+                                <argument>--with-deps</argument>
+                                <argument>chromium</argument>
+                            </arguments>
+                            <classpathScope>test</classpathScope>
+                            <!-- the CLI ends with System.exit, which would otherwise end Maven too -->
+                            <blockSystemExit>true</blockSystemExit>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 
     <dependencies>
 
