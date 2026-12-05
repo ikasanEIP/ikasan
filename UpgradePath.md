@@ -1,22 +1,124 @@
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
 
-> **Note:** This page currently covers only the upgrade from 3.2.0 to 3.3.0.
-> Upgrade notes for later releases (3.3.x through 5.1.x) have not been written yet.
+> **Note:** This page covers the replacement of the web console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
+> Upgrade notes for the other releases (3.3.x through 5.1.x) have not been written yet.
 > Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
 
-## Summary
-This document details the changes required to migrate from Ikasaneip-3.2.0 to Ikasaneip-3.3.0.
+## Web console replaced (IKASAN-2840)
+
+This change is on the 5.1.x line (version 5.1.1-SNAPSHOT when it was made).
+
+### Summary
+The JSP console (the "blue console") is replaced by a new console that is served at the same place, the root of the
+module's context path. The new console does all its work through the module's REST API from the browser. JSP,
+Spring Web Flow, JSTL, Jasper and the bundled jQuery 1.4.2 and jQuery UI 1.7.2 are removed from Ikasan; the jQuery
+files alone carried 16 published security advisories.
+
+How to use the new console: [console-guide.md](ikasaneip/webconsole/docs/console-guide.md).
+
+Most modules need no code change: the artifacts `ikasan-webconsole-jar` and `ikasan-webconsole-boot-war` keep their
+names, and module poms that list them still build. Read on if the module, its users or the tools around it rely on
+the old console's addresses, on Ikasan's JSP support, or on calling the REST API from a browser.
+
+### Addresses
+| Old address | Now |
+|---|---|
+| `/`, `/home.htm` | redirect to `/modules` |
+| `/login.jsp` | redirects to `/login`, the new login page |
+| `/modules/*.htm` (module, flow, flow element, startup control, triggers, configuration) | `/modules`, `/modules?flow=…`, `/modules?flow=…&element=…` |
+| `/events/*.htm` (wiretap search, results, event, pretty payload) | `/wiretap`, `/wiretap?event=…` |
+| `/admin/systemEvents/*.htm` | `/system-events` |
+| `/admin/viewScheduler.htm`, `/admin/schedulerStandby.htm`, `/admin/schedulerResume.htm` | `/scheduler` |
+| `/admin/admin.htm`, `/admin/users/*.htm` | removed (see below) |
+| `/css/**`, `/images/**`, `/js/**` | removed |
+
+Every other old `.htm` address returns 404. Bookmarks to old pages must be changed by hand: apart from the three
+redirects above, nothing maps an old address to a new one.
+
+Login and logout:
+- The login form posts to `/j_spring_security_check` (with `j_username` and `j_password`) and logout is a POST to
+  `/j_spring_security_logout`, as before. The login now needs the CSRF token, like the logout already did; the login
+  page includes it. A custom login page must send the `_csrf` field too.
+- After login the user goes to `/modules`. A failed login goes to `/login?error`, a logout to `/login?logout`.
+- `/css/**`, `/images/**` and `/js/**` were reachable without logging in. They are gone, and if a module serves its own
+  files there, they now need a login. Add them to `ikasan.additional.unsecured.endpoint` to keep them open.
+
+### Users and authorities
+The authorities are unchanged, but what they allow has changed:
+
+| Authority | Before | Now |
+|---|---|---|
+| `ReadBlueConsole` | console pages, including starting and stopping flows; no REST access | read level: every console page and the REST endpoints that only read. Can no longer start or stop flows. |
+| `WriteBlueConsole` | console pages; no REST access | write level: also flow control, startup types, configuration, wiretap triggers, scheduler standby and resume, replay and resubmission, in the console and through REST |
+| `WebServiceAdmin`, `ALL` | everything | everything (admin level), unchanged |
+
+The [REST API readme](ikasaneip/rest/rest-module/readme.md#authorisation-levels) lists the level of every endpoint.
+
+Give users who must keep starting and stopping flows the `WriteBlueConsole` authority.
+
+### Features removed
+- **User management pages**: creating, deleting, enabling and disabling users, changing passwords, granting and
+  revoking authorities. The users and authorities themselves stay and login works as before. Manage them with the
+  Ikasan Dashboard or in the module's security tables.
+- **Wiretap and system event housekeeping buttons.** The scheduled housekeeping jobs still run.
+
+### REST API
+Existing endpoints, payloads and HTTP Basic access are unchanged, so the Dashboard and other machine clients keep
+working. Added:
+- `GET /rest/user/current`: the logged-in user's name and authorities.
+- `GET /rest/wiretap/event/{identifier}`: one wiretap event with its payload.
+- `GET /rest/scheduler/status`: whether the scheduler is running, in standby or shut down.
+- Console authorities can now call the endpoints of their level (see above).
+
+Calling the REST API from a browser that is logged in to the module (with the session cookie and no `Authorization`
+header) has new rules. Before, `/rest/**` was exempt from CSRF checks:
+- `POST`, `PUT` and `DELETE` requests must send the CSRF token in the `X-CSRF-TOKEN` header. Requests that carry an
+  `Authorization` header, such as HTTP Basic, do not need it.
+- `POST` requests with a content type an HTML form can send (`application/x-www-form-urlencoded`,
+  `multipart/form-data`, `text/plain`) get `415`.
+- Requests with `X-Requested-With: XMLHttpRequest` get `401` without a `WWW-Authenticate` header when not logged
+  in, so the browser does not show its own login prompt.
+
+The session cookie is sent with `SameSite=Lax` unless the module sets `server.servlet.session.cookie.same-site`. Set
+`server.servlet.session.cookie.secure=true` when the module is served over HTTPS.
+
+The **REST API** link in the console opens springdoc's Swagger UI (`/swagger-ui.html`). Set
+`springdoc.swagger-ui.enabled=false` to turn it off.
+
+### Code and dependencies
+For modules that extend the console or depend on Ikasan's web libraries:
+- **Removed classes:** everything in `org.ikasan.web.controller`, `org.ikasan.web.command`, `org.ikasan.web.converter`,
+  `org.ikasan.web.service` and `org.ikasan.web.security`, and the `springapp-servlet-boot.xml` Spring file.
+  `org.ikasan.web.IkasanWebAutoConfiguration` stays and now sets up only the new console.
+- **Moved classes:** the security filter chain, `org.ikasan.web.WebSecurityConfig`, is now
+  `org.ikasan.rest.module.security.WebSecurityConfig` in `ikasan-rest-module`. The security services and the
+  authentication provider moved to `org.ikasan.rest.module.security.IkasanSecurityConfiguration`, and
+  `security-service-boot-conf.xml` to `ikasan-rest-module`. Bean names are unchanged.
+- **Removed dependencies** (from Ikasan's poms and the `ikasan-eip-standalone` BOM): `spring-webflow`, `spring-js`,
+  `spring-binding`, `spring-security-taglibs`, `jakarta.servlet.jsp.jstl-api`, `jakarta.servlet.jsp.jstl`,
+  `tomcat-embed-jasper` and `thymeleaf-spring5`. A module with its own JSPs must now declare `tomcat-embed-jasper`
+  (and JSTL, if it uses it) itself.
+- **Added dependencies:** `thymeleaf-spring6` and `org.webjars:bootstrap`, used by the new console.
+- `ikasan-webconsole-boot-war` is now an empty artifact. It is kept only so that module poms that list it still build;
+  it can be removed from them.
+- The new console uses Thymeleaf for its own views only (view names `console/*`), so it does not affect a module's
+  own view resolution.
+
+## 3.2.0 to 3.3.0
+
+### Summary
+This section details the changes required to migrate from Ikasaneip-3.2.0 to Ikasaneip-3.3.0.
 This is not a comprehensive list of all changes in the release, but a guide to how to upgrade from one version to the next.
 
-## Required Changes
+### Required Changes
 
-### Builder Fluent API
-#### Change Summary
+#### Builder Fluent API
+##### Change Summary
 Previous versions of the fluent API allowed for evaluation constructs such as ```when(..)``` and ```otherwise(..)``` to be specified in any order.
 To simplify and aid reading of the fluent API the ```otherwise(...)``` must now be the last construct, and no longer requires a further ```.build()``` specification to create the route.
 
-#### Upgrade Steps
+##### Upgrade Steps
 This change will potentially cause compilation errors on previous versions of Ikasan. 
 This can be resolved by simply re-ordering the ```otherwise(..)``` to be the last option 
 in the list of ```when(..)``` statements.
