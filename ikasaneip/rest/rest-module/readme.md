@@ -7,6 +7,20 @@ Authorisation Header has a form of "Basic {TOKEN}". The {TOKEN} can be obtained 
 providing user credentials.
 
 
+## Authorisation levels
+Each endpoint requires one of three levels. `ALL` and `WebServiceAdmin`, the authority the Dashboard uses, reach every endpoint.
+
+| Level | Authorities | Endpoints |
+|---|---|---|
+| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors, exclusions, filters, file filters, module version and the current user |
+| write (`@IkasanWrite`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow state and startup mode changes, configuration update and delete, wiretap trigger create and delete, scheduler standby and resume, replay, resubmission |
+| admin (`@IkasanAdmin`) | `ALL`, `WebServiceAdmin` | everything else: in-doubt transactions, log files, filter and file filter changes, persistence, error and exclusion housekeeping, module activation, context listeners |
+
+The full list is pinned by `RestEndpointLevelsTest`. A user without the required level gets `403`.
+
+A browser that is logged in to the module (session cookie, no `Authorization` header) can call the same endpoints.
+`POST`, `PUT` and `DELETE` requests from such a browser must send the CSRF token in the `X-CSRF-TOKEN` header.
+
 ## Module Control Service
 The set of REST endpoints which allows you to:
  - inquire runtime state of module flows
@@ -386,6 +400,17 @@ REST endpoints which allow users to manage the platform scheduler and trigger sc
 </p>
 </details>
 
+### GET Scheduler Status
+
+| Parameter                            | Value                                                   |
+|--------------------------------------|---------------------------------------------------------|
+| Request Method                       | GET                                                     |
+| Service Context                      | {module-root-context}/rest/scheduler/status             |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}                                           |
+| Returns                              | HTTP 200 status with the scheduler state                |
+
+Returns `{"state": "running"}`, `{"state": "standby"}` or `{"state": "shutdown"}`. Read level.
+
 ### POST Stop Scheduler (Standby Mode)
 
 | Parameter                            | Value                                                                                |
@@ -436,6 +461,68 @@ POST /rest/scheduler/resume
 # Trigger a flow immediately
 GET /rest/scheduler/myModule/myScheduledFlow/dashboard-12345
 ```
+
+## Wiretap Event Service
+REST endpoint which returns one wiretap event. The paged search is `GET /rest/wiretap/`.
+
+### GET Wiretap Event
+
+| Parameter                             | Value                                                                       |
+|---------------------------------------|-----------------------------------------------------------------------------|
+| Request Method                        | GET                                                                         |
+| Service Context                       | {module-root-context}/rest/wiretap/event/{identifier}                       |
+| Requires Path parameter identifier    | The `identifier` of the event, as returned by the search                    |
+| Requires 'Authorization' HTTP Header  | Basic {TOKEN}, or a logged-in session                                       |
+| Returns                               | HTTP 200 status with the event and its payload, or 404 if there is no such event in this module |
+
+Events stored by other modules that share the database are not returned. `previousByEventId` and `nextByEventId`, when set,
+are the identifiers of the previous and next wiretap records with the same `eventId`.
+
+<details>
+    <summary>Click to view the sample JSON payload provided by the service.</summary>
+<p>
+
+````json
+{
+  "identifier": 42,
+  "moduleName": "myModule",
+  "flowName": "myFlow",
+  "componentName": "myComponent",
+  "eventId": "event-1",
+  "relatedEventId": null,
+  "timestamp": 1704067200000,
+  "event": "<payload/>",
+  "expiry": 1704672000000,
+  "harvested": false,
+  "harvestedDateTime": 0,
+  "previousByEventId": null,
+  "nextByEventId": 43
+}
+````
+
+</p>
+</details>
+
+## User Service
+REST endpoint which tells a browser client who is logged in, so it can show only the actions the user may use.
+
+### GET Current User
+
+| Parameter                            | Value                                                            |
+|--------------------------------------|------------------------------------------------------------------|
+| Request Method                       | GET                                                              |
+| Service Context                      | {module-root-context}/rest/user/current                          |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                            |
+| Returns                              | HTTP 200 status with the user name and sorted authorities        |
+
+The password and other details of the user are never returned.
+
+````json
+{
+  "username": "operator",
+  "authorities": ["ALL", "WriteBlueConsole"]
+}
+````
 
 ## Module Version Service
 REST endpoints which allows users to obtain the row count for database tables.

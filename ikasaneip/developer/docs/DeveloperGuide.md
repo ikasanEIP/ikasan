@@ -146,13 +146,14 @@ You should now be able to open a browser and access the Integration Module at
 ```http://localhost:8080/MyIntegrationModule``` 
 
 Login with the default credential admin:admin.
+
+> **Note:** the screenshots in this guide show the JSP console of earlier Ikasan versions. The module console has
+> since been replaced; the [console user guide](../../webconsole/docs/console-guide.md) shows the current pages.
+
 ![Login](quickstart-images/new-project-embeddedConsole-screen1.png) 
 
-This will give you the default home page.
-Selecting 'Modules' will show the Vanilla Integration Module created in this example.
-![Login](quickstart-images/new-project-embeddedConsole-screen2.png) 
-
-Selecting 'Vanilla Integration Module' will show you the flows within this module.
+This takes you to the 'Modules' page, which shows the Vanilla Integration Module created in this example
+and the flows within it.
 ![Login](quickstart-images/new-project-embeddedConsole-screen3.png) 
 
 We haven't actually named the flow yet, so it just says 'flow name', 
@@ -854,8 +855,10 @@ public class MyConverter implements Converter<String,Integer>, ConfiguredResourc
 In this example a timestamp configuration property is set to current timestamp on the occurrence of each inflight event. By turning on dynamicConfiguration we can ensure this configuration change is persisted with the success of the event publication.
 Should any exceptions occur within the flow then the persistence does not occur and the original configuration values restored on the next inflight event.
 
-#### Configuration of Invoker via the Management Console
-Changing DynamicConfiguration at runtime.
+#### Configuration of Invoker via the module console
+Changing DynamicConfiguration at runtime: open the component in the console and change `dynamicConfiguration` in its
+invoker configuration (see the [console user guide](../../webconsole/docs/console-guide.md#5-component-page)).
+The screenshots below show the earlier JSP console.
 ![Login](quickstart-images/dynamicConfiguration-invokerConfiguration.png)
 
 ![Login](quickstart-images/dynamicConfiguration-settingProperty.png)

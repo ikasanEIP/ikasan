@@ -1,0 +1,131 @@
+/*
+ * Ikasan console, on top of Bootstrap 5. No inline styles are allowed by the Content Security Policy, so the
+ * few styles Bootstrap does not provide live here.
+ */
+:root {
+    --ikasan-blue: #1f4e79;
+    --ikasan-blue-dark: #173c5e;
+    --ikasan-blue-light: #e8f0f8;
+    --bs-link-color: var(--ikasan-blue);
+    --bs-link-color-rgb: 31, 78, 121;
+    --bs-link-hover-color-rgb: 23, 60, 94;
+}
+
+body { background-color: #f4f6f9; }
+
+code { color: inherit; }
+
+[hidden] { display: none !important; }
+
+.bg-ikasan { background-color: var(--ikasan-blue); }
+.text-ikasan { color: var(--ikasan-blue); }
+
+.btn-primary {
+    --bs-btn-bg: var(--ikasan-blue);
+    --bs-btn-border-color: var(--ikasan-blue);
+    --bs-btn-hover-bg: var(--ikasan-blue-dark);
+    --bs-btn-hover-border-color: var(--ikasan-blue-dark);
+    --bs-btn-active-bg: var(--ikasan-blue-dark);
+    --bs-btn-active-border-color: var(--ikasan-blue-dark);
+    --bs-btn-disabled-bg: var(--ikasan-blue);
+    --bs-btn-disabled-border-color: var(--ikasan-blue);
+}
+
+.form-control:focus, .form-select:focus, .form-check-input:focus {
+    border-color: #7da2c6;
+    box-shadow: 0 0 0 0.2rem rgba(31, 78, 121, 0.2);
+}
+.form-check-input:checked { background-color: var(--ikasan-blue); border-color: var(--ikasan-blue); }
+
+/* header */
+
+.brand .module-name { font-weight: 400; opacity: 0.85; }
+.brand .module-name::before { content: "/"; margin-right: 0.5rem; opacity: 0.6; }
+.console-nav .nav-link.active { background: rgba(255, 255, 255, 0.15); border-radius: var(--bs-border-radius); }
+.user-name { color: #fff; }
+
+/* login page */
+
+.login-page { display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+.login-box { width: 22rem; max-width: calc(100vw - 2rem); }
+
+/* page content: each section is a card; secondary forms fold away in a <details> */
+
+.card > .card-header h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+
+details.fold > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+    flex: none;
+}
+details.fold[open] > summary::before { transform: rotate(45deg); }
+details.fold:not([open]) > summary { border-bottom: 0; border-radius: var(--bs-card-inner-border-radius); }
+details.fold > summary .summary-value { margin-left: auto; font-weight: 400; color: var(--bs-secondary-color); font-size: 0.875rem; }
+
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.5rem; margin: 0; }
+.details dt { font-weight: 400; color: var(--bs-secondary-color); }
+.details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.details dd code { word-break: break-all; }
+
+.plain-list { list-style: none; padding: 0; margin: 0; }
+
+.table-scroll { overflow-x: auto; }
+.data-table { margin-bottom: 0; }
+.data-table th { font-weight: 600; color: var(--bs-secondary-color); font-size: 0.8125rem; white-space: nowrap; }
+.data-table td { overflow-wrap: break-word; }
+.data-table td.empty { color: var(--bs-secondary-color); }
+.data-table .state, .data-table .btn, .data-table code, .nowrap { white-space: nowrap; }
+
+.state { font-weight: 500; }
+
+.flow-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+.field textarea { font-family: var(--bs-font-monospace); font-size: 0.875rem; }
+.form-control:disabled, .form-select:disabled { background-color: var(--bs-secondary-bg); }
+.form-status { color: var(--bs-success-text-emphasis); }
+
+.config-fields { max-width: 44rem; }
+
+.search-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 0.75rem; }
+.pager-summary { color: var(--bs-secondary-color); }
+
+.payload {
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    padding: 0.75rem 1rem;
+    max-height: 32rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    margin: 0;
+}
+
+.wiretap-badge { font-weight: 500; }
+
+
+#page-body > * + * { margin-top: 1rem; }
+
+.form-check-input { border-color: #8a96a3; }
+
+.editor { max-width: 44rem; }
+.editor legend { font-weight: 400; }
+.editor-row .input-group-text { background: var(--bs-tertiary-bg); }
+
+.storage-badge { font-weight: 500; }

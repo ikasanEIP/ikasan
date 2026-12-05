@@ -9,7 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.ikasan.rest.module.security.IkasanRead;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,7 +35,7 @@ public class ModuleVersionApplication
     @RequestMapping(method = RequestMethod.GET,
             value = "/info",
             produces = {"application/json"})
-    @PreAuthorize("hasAnyAuthority('ALL','WebServiceAdmin')")
+    @IkasanRead
     public ResponseEntity getModuleVersionInfo() {
         if(!ApplicationContextProvider.instance().getContext().containsBean("buildProperties")) {
             return new ResponseEntity(new ErrorDto("Spring build properties are not available within the " +

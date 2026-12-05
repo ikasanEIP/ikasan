@@ -69,7 +69,8 @@ flowchart TB
         comp["converters, filters, routers, splitters,<br/>endpoints: JMS, FTP/SFTP, Kafka, Pulsar, Mongo, S3, ..."]
     end
     subgraph Mgmt["Management"]
-        rest["rest/rest-module<br/>(REST API of each module)"]
+        rest["rest/rest-module<br/>(REST API and security of each module)"]
+        console["webconsole<br/>(browser console, a client of the REST API)"]
         harvest["harvesting + rest-dashboard-client<br/>(push data to the Dashboard)"]
     end
     builder --> module --> flow
@@ -77,6 +78,7 @@ flowchart TB
     hosp --> ex
     flow --> comp
     rest --> module
+    console --> rest
     harvest --> rep & wt & er & ex
     Core -. implements .-> API
     Services -. implements .-> API
@@ -339,7 +341,10 @@ flowchart LR
         flows["Flows"]
         svc["Services + local DB (H2 or external)"]
         api["REST API (rest-module)"]
+        console["Web console (webconsole)"]
     end
+    user(["Browser"]) -- "login session" --> console
+    console -- "fetch with session and CSRF token" --> api
     subgraph Dash["Ikasan Dashboard (separate application)"]
         ui["UI, search, business streams"]
     end
@@ -356,6 +361,16 @@ flowchart LR
   `IkasanApplicationFactory.getIkasanApplication(...)` and usually generated from one of the
   [Maven archetypes](ikasaneip/developer/mvn-archetype/Readme.md). Every module exposes the REST API described in
   [rest/rest-module/readme.md](ikasaneip/rest/rest-module/readme.md).
+- **Web console.** Every module also serves a browser console at the root of its context path
+  ([console-guide.md](ikasaneip/webconsole/docs/console-guide.md)). The server renders only the page layout, the login
+  page and the CSRF token ([webconsole/jar](ikasaneip/webconsole/jar), package `org.ikasan.web.console`); the browser
+  reads and changes everything through `/rest/**` with the user's login session. There are no third-party scripts.
+- **Security.** One filter chain serves the console and the REST API
+  ([WebSecurityConfig](ikasaneip/rest/rest-module/src/main/java/org/ikasan/rest/module/security/WebSecurityConfig.java)):
+  form login with a session for people, HTTP Basic on every request for machine clients such as the Dashboard, and a
+  CSRF token for requests that change state and are authenticated by the session. Each REST endpoint needs the read,
+  write or admin level (`@IkasanRead`, `@IkasanWrite`, `@IkasanAdmin`), described in the
+  [REST readme](ikasaneip/rest/rest-module/readme.md#authorisation-levels).
 - **Dashboard and Enterprise Scheduler.** These are documented in [ikasaneip/visualisation](ikasaneip/visualisation/readme.md);
   see also the [scheduler architecture](ikasaneip/visualisation/ikasan-scheduler/architecture.md). Their source code is not in
   this repository. The scheduler **agent** is: it is a ready-made integration module in
