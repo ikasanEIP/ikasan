@@ -1,0 +1,257 @@
+# Ikasan module console: user guide
+
+Every Ikasan integration module comes with a browser console. Use it to see the module's flows and components, start
+and stop flows, change configuration, capture events with wiretaps, and look at system events and the scheduler.
+
+The console reads and changes everything through the module's [REST API](../../rest/rest-module/readme.md). A user
+can only see and do what the REST API allows them.
+
+This guide replaces the 2014 *Ikasan Management Console Guide* (a Word document), which described the JSP console.
+To upgrade from that console, see the [upgrade notes](../../../UpgradePath.md).
+
+## Contents
+
+1. [Opening the console](#1-opening-the-console)
+2. [Users and what they can do](#2-users-and-what-they-can-do)
+3. [Modules page](#3-modules-page)
+4. [Flow page](#4-flow-page)
+5. [Component page](#5-component-page)
+6. [Wiretap events](#6-wiretap-events)
+7. [System events](#7-system-events)
+8. [Scheduler](#8-scheduler)
+9. [REST API](#9-rest-api)
+10. [Settings](#10-settings)
+11. [Not in the console](#11-not-in-the-console)
+
+## 1. Opening the console
+
+The console is at the root of the module's context path. For a module with
+`server.servlet.context-path=/my-module` on host `foo`, port 8080, open:
+
+```
+http://foo:8080/my-module/
+```
+
+You are asked to log in, then taken to the [Modules page](#3-modules-page).
+
+![Login page](images/console-login.png)
+
+The console's addresses, below the context path:
+
+| Address | Page |
+|---|---|
+| `/` | Opens `/modules` |
+| `/login` | Login page |
+| `/modules` | The module and its flows; `?flow=` shows a flow, `?flow=&element=` one of its components |
+| `/wiretap` | Wiretap event search; `?event=` shows one event |
+| `/system-events` | System event search |
+| `/scheduler` | Scheduler state and triggers |
+
+Search pages keep the search in the address, so you can bookmark a search or send it to someone.
+
+**Log out** is at the top right. If your session ends, for example after a period without activity, the next thing
+you do takes you back to the login page.
+
+## 2. Users and what they can do
+
+You log in with a user name and password held by the module. Users are stored in the module's database, or checked
+against the Ikasan Dashboard when the module is set up to authenticate through it.
+
+A new module has one user, `admin` with password `admin`, who has every authority. Change that password, or disable
+the user, before the module is used in earnest. The console has no pages for managing users (see
+[Not in the console](#11-not-in-the-console)).
+
+What a user can do depends on their authorities. The console hides what a user cannot use, and the module refuses it
+anyway.
+
+| Level | Authorities | In the console |
+|---|---|---|
+| read | `ReadBlueConsole` (and every authority below) | See every page. The header shows a **read only** badge. |
+| write | `WriteBlueConsole`, `WebServiceAdmin`, `ALL` | Also: start, stop, pause and resume flows; change startup types; save and delete configuration; add and delete wiretap triggers; put the scheduler in standby and resume it. |
+| admin | `WebServiceAdmin`, `ALL` | Also: activate and deactivate the module. |
+
+A user who can log in but has none of these authorities sees a **No access** message instead of the pages.
+
+The [REST API readme](../../rest/rest-module/readme.md#authorisation-levels) lists the level of every endpoint.
+
+## 3. Modules page
+
+**Modules** shows the module and its flows. This is the page you land on after logging in.
+
+![Modules page](images/console-modules.png)
+
+- **Module:** its name, description and version. Admin-level users also see whether the module is activated, with a
+  button to activate or deactivate it. Deactivating asks you to confirm first; the module's flows stop until it is
+  activated again.
+- **Flows:** each flow with its consumer type, state and startup type. Write-level users get buttons for the actions
+  the flow's state allows. Select a flow's name to open its [Flow page](#4-flow-page).
+
+| State | Meaning | Actions offered |
+|---|---|---|
+| `running` | The consumer is taking events. | Pause, Stop |
+| `recovering` | The flow hit an error and is retrying, as its exception rules say. | Pause, Stop |
+| `paused` | The consumer is stopped; everything else stays up. | Resume, Stop |
+| `stopped` | The flow is not running. | Start, Start paused |
+| `stoppedInError` | The flow could not start, or hit an error it cannot recover from. | Start, Start paused |
+
+**Start paused** starts everything except the consumer, so no events are taken until you resume the flow.
+
+After every change, the page reloads and shows a short message at the top, such as "Scheduled Flow started.". The
+state shown is read again from the module. A flow's state can take a moment to change; reload the page to see it.
+
+## 4. Flow page
+
+Opened from a flow's name. It shows the flow's state and actions, its startup type, its components and its own
+configuration.
+
+![Flow page](images/console-flow.png)
+
+- **Startup type** (open the section to change it) decides what happens when the module starts:
+  - **Manual:** the flow stays stopped until someone starts it.
+  - **Automatic:** the flow starts with the module.
+  - **Disabled:** nobody can start the flow until its startup type is changed. You must give a comment when you
+    disable a flow, so others can see why; the comment is shown in this section.
+- **Components** lists the flow's components in the order events pass through them, starting with the consumer.
+  Each component shows its type, the component that comes next (a router lists each of its routes), any wiretap
+  triggers, and whether it has its own configuration. Select a component's name to open its
+  [Component page](#5-component-page).
+- **Flow configuration** holds the flow's own settings. It works like a component's configuration.
+
+## 5. Component page
+
+Opened from a component's name on the Flow page.
+
+![Component page](images/console-component.png)
+
+From the top:
+
+- **Where it sits:** its step in the flow, its implementation class, the components before and after it, and its wiretap triggers.
+- **Invoker configuration:** how the flow calls the component. Every component has one:
+  - `captureMetrics` records timings for each event;
+  - `snapEvent` copies the event before the call, so the event is not changed if the call fails;
+  - `dynamicConfiguration` reloads the component's configuration before every event and saves it after, instead of
+    only when the flow starts.
+- **Component configuration:** shown only for components that have their own configuration (the developer made them
+  a `ConfiguredResource`).
+- **Wiretap triggers** (see below).
+
+### Configuration
+
+Each configuration has a **configuration id**. Components that share an id share their configuration: changing it
+on one changes it for all of them.
+
+The badge next to the heading says where the values come from:
+
+- **not stored:** the values the component was built with. Nothing is in the database yet.
+- **stored:** the values were saved in the database and override the built-in ones.
+- **partly stored:** some parameters are in the database, others are not.
+
+To change the configuration, edit the fields and select **Save** (write level). Saving a configuration that is not
+stored stores it. Lists are edited as one text item per row, and maps as key and value rows; **Add entry** adds a
+row. The browser checks the values before sending them: no empty list items, no missing or repeated keys, and whole
+numbers in number fields. If the module refuses a change, the page keeps what you entered and shows the error.
+
+**Delete stored configuration**, shown only when something is stored, removes the stored values after you confirm,
+so the component goes back to the values it was built with.
+
+A flow reads its components' configuration when it starts. **Stop and start the flow to use a changed
+configuration**, unless the component's invoker configuration has `dynamicConfiguration` on.
+
+The values of masked parameters, such as passwords, are shown on this page to every user who can open it.
+
+### Wiretap triggers
+
+A trigger copies each event as it passes the component. A component can have up to four:
+
+| Trigger | What it does |
+|---|---|
+| Log before / Log after | Writes each event to the module log. Useful to see an event that makes the flow fail and roll back. |
+| Wiretap before / Wiretap after | Stores each event in the module's database for 720 minutes (12 hours). The stored events are under [Wiretap events](#6-wiretap-events). |
+
+Each **Add …** button is shown only while the component does not have that trigger. A trigger works from the moment
+it is created and stops when it is deleted; the flow does not need restarting. Deleting a trigger asks you to confirm
+first. It does not delete events already stored; they stay until they expire.
+
+A wiretap stores the event in the same transaction as the flow's work, when the flow is transactional. If you find a
+wiretap event, the flow completed the transaction it was in.
+
+## 6. Wiretap events
+
+**Wiretap events** searches the events stored by wiretap triggers.
+
+![Wiretap event search](images/console-wiretap.png)
+
+Search by any of:
+
+- **Flow** and **Component**;
+- **Event id**: the event's life identifier, the same in every copy of one event as it goes through the module;
+- **Payload id**;
+- **Payload contains**: text in the event. Searching the payload is slower than the other fields, so combine it with
+  some of them. Put `%` in the text to match anything there, for example `%first%second%`;
+- **From** and **Until**.
+
+Results are newest first, 20, 50 or 100 a page, with **Previous** and **Next**. Select an event's id to open it.
+
+![Wiretap event](images/console-wiretap-event.png)
+
+The event page shows where and when the event was captured, when it expires, and its payload. JSON and XML payloads
+are indented for reading; **Show as stored** shows the payload exactly as it was stored. **Search results** takes you
+back to the same search.
+
+Expired events are removed by the module's scheduled housekeeping.
+
+## 7. System events
+
+**System events** is the module's audit log: who started or stopped a flow, changed a configuration, created a
+trigger, and so on.
+
+![System events](images/console-system-events.png)
+
+Search by **Subject**, **Action** and **User** (each must match exactly) and by **From** and **Until**. Results are
+newest first, a page at a time.
+
+System events expire and are removed by the module's scheduled housekeeping.
+
+## 8. Scheduler
+
+**Scheduler** shows the module's scheduler: whether it is running, in standby or shut down, and its triggers with
+their schedule, next run and previous run. Scheduled consumers, harvesting and housekeeping all run from this
+scheduler.
+
+![Scheduler](images/console-scheduler.png)
+
+Write-level users can **put the scheduler in standby**, after confirming, and **resume** it. Standby stops every
+trigger in this module's scheduler, including scheduled flows, harvesting and housekeeping, until it is resumed.
+
+## 9. REST API
+
+**REST API**, the last item in the navigation, opens the module's Swagger UI page in a new tab. It lists every REST
+endpoint with its parameters and responses. It is shown unless the module turns Swagger UI off (see
+[Settings](#10-settings)).
+
+Swagger UI's requests use your console session, so endpoints that only read work there. Swagger UI does not send the
+console's CSRF token, so requests that change something are refused. Use a REST client with HTTP Basic for those,
+as described in the [REST API readme](../../rest/rest-module/readme.md).
+
+## 10. Settings
+
+Module properties that change the console:
+
+| Property | Effect |
+|---|---|
+| `server.servlet.context-path` | Where the console is, for example `/my-module`. |
+| `server.servlet.session.cookie.secure=true` | Send the session cookie over HTTPS only. Set it when the module is served over HTTPS. |
+| `server.servlet.session.cookie.same-site` | The session cookie's `SameSite` setting. Ikasan uses `Lax` unless this is set. |
+| `server.servlet.session.timeout` | How long a session lasts without activity. |
+| `springdoc.swagger-ui.path` | The Swagger UI address the **REST API** link opens. Default `/swagger-ui.html`. |
+| `springdoc.swagger-ui.enabled=false` | Turns Swagger UI off, and the **REST API** link with it. |
+| `ikasan.additional.unsecured.endpoint` | Extra addresses that need no login, for a module's own pages. |
+
+## 11. Not in the console
+
+These were in the JSP console and are not in this one:
+
+- **User management** (create, delete, enable, disable, change password, grant and revoke authorities). Manage users
+  with the Ikasan Dashboard, or in the module's security tables.
+- **Wiretap and system event housekeeping buttons.** The scheduled housekeeping jobs still remove expired events.
+- **A flow element's invoker type**, which the REST API does not return.
