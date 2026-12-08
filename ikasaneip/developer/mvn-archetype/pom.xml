@@ -79,6 +79,18 @@
                 dependencies are excluded as they are only needed by the nested builds.
             -->
             <dependencies>
+                <!--
+                    Used by each archetype's integration test. The archetype modules declare it themselves, but it is
+                    repeated here so that "-pl developer/mvn-archetype -am" (which selects only this aggregator,
+                    not its child modules) also builds and installs it. Transitive dependencies are not excluded
+                    because the integration tests need them on their classpath.
+                -->
+                <dependency>
+                    <groupId>org.ikasan</groupId>
+                    <artifactId>ikasan-mvn-util</artifactId>
+                    <version>${project.version}</version>
+                    <scope>test</scope>
+                </dependency>
                 <dependency>
                     <groupId>org.ikasan</groupId>
                     <artifactId>ikasan-eip-standalone-bom</artifactId>
