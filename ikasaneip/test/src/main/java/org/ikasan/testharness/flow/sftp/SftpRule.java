@@ -99,6 +99,7 @@ public class SftpRule extends ExternalResource
         this.port = port;
         if(baseDir!=null){
             this.baseDir = baseDir;
+            this.osBaseDir = baseDir;
         }else{
             try
             {

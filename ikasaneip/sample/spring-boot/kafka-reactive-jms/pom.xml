@@ -190,7 +190,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-jms</artifactId>
-            <scope>test</scope>
+            <!-- needed at runtime by ikasan-transaction-arjuna (XAConnectionFactoryWrapper) -->
         </dependency>
 
     </dependencies>

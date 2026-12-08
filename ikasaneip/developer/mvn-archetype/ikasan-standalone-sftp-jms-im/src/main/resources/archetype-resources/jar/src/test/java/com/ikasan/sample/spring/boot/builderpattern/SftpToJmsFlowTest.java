@@ -59,6 +59,7 @@ import org.springframework.test.util.TestSocketUtils;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.nio.file.Files;
 import java.util.concurrent.TimeUnit;
 
 import static org.awaitility.Awaitility.with;
@@ -92,8 +93,10 @@ public class SftpToJmsFlowTest
     public SftpRule sftp;
 
     @Before
-    public void setup(){
-        sftp = new SftpRule("test", "test", null, TestSocketUtils.findAvailableTcpPort());
+    public void setup() throws Exception {
+        // use a short base dir in the system temp dir: the path is stored in a varchar(255) column
+        String baseDir = Files.createTempDirectory("sftpTestBase").toString().replace('\\', '/');
+        sftp = new SftpRule("test", "test", baseDir, TestSocketUtils.findAvailableTcpPort());
         sftp.start();
 
         flowTestRule.withFlow(moduleUnderTest.getFlow("${sourceFlowName}"));

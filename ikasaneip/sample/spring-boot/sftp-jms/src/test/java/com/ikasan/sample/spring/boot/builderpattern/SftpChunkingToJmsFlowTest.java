@@ -43,7 +43,7 @@ import org.ikasan.connector.util.chunking.model.FileChunkHeader;
 import org.ikasan.connector.util.chunking.model.FileConstituentHandle;
 import org.ikasan.connector.util.chunking.model.dao.FileChunkDao;
 import org.ikasan.endpoint.sftp.consumer.SftpConsumerConfiguration;
-import org.ikasan.nonfunctional.test.util.FileTestUtil;
+import org.apache.commons.io.FileUtils;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.ikasan.testharness.flow.database.DatabaseHelper;
@@ -116,7 +116,7 @@ public class SftpChunkingToJmsFlowTest
     @Before
     public void setup() throws IOException
     {
-        FileTestUtil.deleteFile(new File(objectStoreDir));
+        FileUtils.deleteDirectory(new File(objectStoreDir));
 
         messageListenerVerifier = new MessageListenerVerifier(brokerUrl, "sftp.chunking.private.jms.queue", registry);
         messageListenerVerifier.start();

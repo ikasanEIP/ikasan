@@ -44,7 +44,7 @@ import jakarta.jms.Message;
 import jakarta.jms.Session;
 import org.apache.activemq.command.ActiveMQMapMessage;
 import org.ikasan.endpoint.sftp.producer.SftpProducerConfiguration;
-import org.ikasan.nonfunctional.test.util.FileTestUtil;
+import org.apache.commons.io.FileUtils;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.ikasan.testharness.flow.database.DatabaseHelper;
@@ -111,7 +111,7 @@ public class JmsToSftpFlowTest
     @Before
     public void setup() throws IOException
     {
-        FileTestUtil.deleteFile(new File(objectStoreDir));
+        FileUtils.deleteDirectory(new File(objectStoreDir));
         flowTestRule.withFlow(moduleUnderTest.getFlow("Jms To Sftp Flow"));
     }
 
