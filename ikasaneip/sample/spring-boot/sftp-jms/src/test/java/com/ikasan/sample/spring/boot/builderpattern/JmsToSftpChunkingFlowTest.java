@@ -40,7 +40,7 @@ package com.ikasan.sample.spring.boot.builderpattern;
 
 import org.ikasan.endpoint.sftp.consumer.SftpConsumerConfiguration;
 import org.ikasan.endpoint.sftp.producer.SftpProducerConfiguration;
-import org.ikasan.nonfunctional.test.util.FileTestUtil;
+import org.apache.commons.io.FileUtils;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.ikasan.testharness.flow.database.DatabaseHelper;
@@ -106,7 +106,7 @@ public class JmsToSftpChunkingFlowTest
     @Before
     public void setup() throws IOException
     {
-        FileTestUtil.deleteFile(new File(objectStoreDir));
+        FileUtils.deleteDirectory(new File(objectStoreDir));
         homeDir = "/home/" +System.getProperty("user.name");
         sftpToJmsChunkingFlowTestRule.withFlow(moduleUnderTest.getFlow("Sftp Chunking To Jms Flow"));
         jmsToSftpChunkingFlowTestRule.withFlow(moduleUnderTest.getFlow("Jms To Sftp Chunking Flow"));

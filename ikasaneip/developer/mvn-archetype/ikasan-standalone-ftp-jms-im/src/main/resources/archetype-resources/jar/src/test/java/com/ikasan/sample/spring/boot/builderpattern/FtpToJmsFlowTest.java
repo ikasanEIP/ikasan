@@ -95,7 +95,7 @@ public class FtpToJmsFlowTest
 
     @Before
     public void setup(){
-        ftp  = new FtpRule("test","test",null, TestSocketUtils.findAvailableTcpPort());
+        ftp  = new FtpRule("test","test","/ftpTestBase", TestSocketUtils.findAvailableTcpPort()); // short virtual dir: the path is stored in a varchar(255) column
         ftp.start();
 
         flowTestRule.withFlow(moduleUnderTest.getFlow("${sourceFlowName}"));

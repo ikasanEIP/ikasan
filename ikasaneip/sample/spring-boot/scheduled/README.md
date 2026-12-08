@@ -38,7 +38,7 @@ If all went well you will see following
 Context ready
 ```
 
-You can now access the basic web interface http://localhost:8080/sample-boot-sftp-jms/ 
+You can now access the basic web interface http://localhost:8080/sample-boot-scheduled/ 
 
 
 ## How to navigate the web console
