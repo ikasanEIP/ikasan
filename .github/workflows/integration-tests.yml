@@ -1,0 +1,122 @@
+# Integration tests that run outside the main Travis build (see .travis.yml for the build, tests and deploy).
+#  - Console Browser Tests: the web console's Playwright tests (see ikasaneip/webconsole/ui-tests/README.md)
+#  - Archetype Integration Tests: generate a project from each Maven archetype and build it
+#    (see ikasaneip/developer/mvn-archetype/Readme.md)
+# Each job runs on a fresh runner, so it first installs the Ikasan modules it needs, without running their tests.
+name: Integration Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAVEN_VERSION: 3.9.16
+  JAVA_VERSION: '26'
+
+jobs:
+  console-browser-tests:
+    name: Console Browser Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Cache Maven ${{ env.MAVEN_VERSION }}
+        id: maven-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
+          key: apache-maven-${{ env.MAVEN_VERSION }}
+
+      - name: Install Maven ${{ env.MAVEN_VERSION }}
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
+
+      - name: Put Maven on the PATH
+        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      # Chromium is keyed on the Playwright version, so it is downloaded again only when Playwright is upgraded.
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(sed -n 's:.*<version.com.microsoft.playwright>\(.*\)</version.com.microsoft.playwright>.*:\1:p' ikasaneip/pom.xml)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install the modules the tests need
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,webconsole-ui-tests -pl webconsole/ui-tests -am -B -V
+
+      # Installs Chromium and, through sudo apt-get, the system libraries it needs.
+      - name: Install Chromium
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml exec:java@install-chromium -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
+
+      - name: Run the browser tests
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci,webconsole-ui-tests -pl webconsole/ui-tests -B
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: console-browser-test-reports
+          path: ikasaneip/webconsole/ui-tests/target/*-reports/
+          if-no-files-found: ignore
+
+  archetype-integration-tests:
+    name: Archetype Integration Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Cache Maven ${{ env.MAVEN_VERSION }}
+        id: maven-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
+          key: apache-maven-${{ env.MAVEN_VERSION }}
+
+      - name: Install Maven ${{ env.MAVEN_VERSION }}
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
+
+      - name: Put Maven on the PATH
+        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      # ci must be named with archetype-it, as -P switches off the activeByDefault profiles that declare the modules.
+      - name: Install the modules the archetypes need
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci,archetype-it -pl developer/mvn-archetype -am -B -V
+
+      - name: Generate and build each archetype
+        run: mvn --file ikasaneip/developer/mvn-archetype/pom.xml --settings .settings.xml clean verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Parchetype-it -B -V
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archetype-integration-test-reports
+          path: ikasaneip/developer/mvn-archetype/*/target/failsafe-reports/
+          if-no-files-found: ignore

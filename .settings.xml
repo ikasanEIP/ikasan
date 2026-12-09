@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <settings>
-    <localRepository>/home/travis/.m2/repository</localRepository>
+    <localRepository>${user.home}/.m2/repository</localRepository>
 
     <mirrors>
         <mirror>

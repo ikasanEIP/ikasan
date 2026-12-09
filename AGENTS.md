@@ -18,9 +18,11 @@ For how the runtime works (event lifecycle, failure handling, transactions), rea
 
 - **JDK 25 or later.** `ikasaneip/pom.xml` sets `maven.compiler.source`/`target` to 25, and CI runs OpenJDK 26.
 - **Maven 3.9.x.** CI uses 3.9.16.
-- See [.travis.yml](.travis.yml) for the CI definition.
-- **Local builds:** `.settings.xml` only works on Travis: its `localRepository` is `/home/travis/.m2/repository`.
-  Locally, leave out `--settings .settings.xml` so Maven uses your own `~/.m2/settings.xml`, and build with JDK 25
+- CI is defined in [.travis.yml](.travis.yml) (full build and deploy) and
+  [.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) (console browser tests and
+  archetype integration tests).
+- **Local builds:** `.settings.xml` is written for CI (its `localRepository` is `${user.home}/.m2/repository`).
+  Locally, you can leave out `--settings .settings.xml` so Maven uses your own `~/.m2/settings.xml`, and build with JDK 25
   (on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 25)`).
 
 ## Build commands
@@ -73,7 +75,7 @@ From [CONTRIBUTING.md](CONTRIBUTING.md):
 - **Several Developer Guide screenshots and listings date from Ikasan 3.1.0.** Check them against the code before relying on them.
 - **The web console's browser tests are not in the default build.** They need the `webconsole-ui-tests` profile
   (`-Pci,webconsole-ui-tests -pl webconsole/ui-tests`), and Playwright downloads Chromium on the first run.
-  CI runs them in a separate Travis job, "Console Browser Tests".
+  CI runs them in the GitHub Actions job "Console Browser Tests".
 - **The console's JavaScript has no build step.** Files under `webconsole/jar/src/main/resources/ikasan-console/assets/js`
   are served as they are, as ES modules. Pages must have no inline scripts or styles: the console's Content Security
   Policy blocks them.

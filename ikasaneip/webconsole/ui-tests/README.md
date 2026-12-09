@@ -22,10 +22,11 @@ mvn --file ikasaneip/pom.xml exec:java@install-chromium -Pci,webconsole-ui-tests
 
 ## In CI
 
-Travis runs these tests in their own job, "Console Browser Tests", next to the main build (see
-[.travis.yml](../../../.travis.yml)). The job installs the modules the tests need without running their tests, runs
-`exec:java@install-chromium`, then runs `verify` on this module. Chromium is kept in Travis's cache
-(`$HOME/.cache/ms-playwright`). A failing browser test fails the build.
+GitHub Actions runs these tests in the "Console Browser Tests" job (see
+[.github/workflows/integration-tests.yml](../../../.github/workflows/integration-tests.yml)). The job installs the
+modules the tests need without running their tests, runs `exec:java@install-chromium`, then runs `verify` on this
+module. Chromium (`~/.cache/ms-playwright`) is cached per Playwright version. A failing browser test fails the job,
+and the test reports are uploaded as a workflow artifact.
 
 ## What runs
 

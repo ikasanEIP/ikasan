@@ -10,11 +10,17 @@ A copy of the agreement is also kept in this repository: [docs/CLA/ikasan_CLA.pd
 Prerequisites and build commands are described in the [README](./README.md#building-from-source) and
 [Developer Pre-Requisites](ikasaneip/developer/docs/DeveloperPreRequisites.md).
 
-The CI pipeline is defined in [.travis.yml](.travis.yml). It runs three stages:
+CI is split between Travis and GitHub Actions.
+
+[.travis.yml](.travis.yml) runs two stages:
 1. **build** - full build and tests (`-Pci`)
-2. **archetype tests** - generates a project from each Maven archetype and builds it (`-Parchetype-it`,
-   see [ikasaneip/developer/mvn-archetype/Readme.md](ikasaneip/developer/mvn-archetype/Readme.md))
-3. **deploy** - publishes release-line branches and tags to OSS Sonatype
+2. **deploy** - publishes release-line branches and tags to OSS Sonatype
+
+[.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) runs two jobs on every push and pull request:
+- **Console Browser Tests** - the web console's Playwright tests (`-Pci,webconsole-ui-tests`,
+  see [ikasaneip/webconsole/ui-tests/README.md](ikasaneip/webconsole/ui-tests/README.md))
+- **Archetype Integration Tests** - generates a project from each Maven archetype and builds it (`-Parchetype-it`,
+  see [ikasaneip/developer/mvn-archetype/Readme.md](ikasaneip/developer/mvn-archetype/Readme.md))
 
 ## Commit messages
 
