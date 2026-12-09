@@ -13,14 +13,16 @@ Prerequisites and build commands are described in the [README](./README.md#build
 CI is split between Travis and GitHub Actions.
 
 [.travis.yml](.travis.yml) runs two stages:
-1. **build** - full build and tests (`-Pci`)
-2. **deploy** - publishes release-line branches and tags to OSS Sonatype
+1. **build** - full build and tests (`-Pci`), without the sample modules
+2. **deploy** - publishes release-line branches and tags to OSS Sonatype. The sample modules are not deployed
 
-[.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) runs two jobs on every push and pull request:
+[.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) runs three jobs on every push and pull request:
 - **Console Browser Tests** - the web console's Playwright tests (`-Pci,webconsole-ui-tests`,
   see [ikasaneip/webconsole/ui-tests/README.md](ikasaneip/webconsole/ui-tests/README.md))
 - **Archetype Integration Tests** - generates a project from each Maven archetype and builds it (`-Parchetype-it`,
   see [ikasaneip/developer/mvn-archetype/Readme.md](ikasaneip/developer/mvn-archetype/Readme.md))
+- **Sample Tests** - runs the tests of the sample and non-functional modules under `ikasaneip/sample`
+  (the `samples` profile)
 
 ## Commit messages
 

@@ -151,11 +151,14 @@ The profiles are defined in [pom.xml](pom.xml).
 
 | Profile | Active by default | Modules |
 |---|---|---|
-| `all` | yes | Every module above except `component-factory` |
+| `all` | yes | Every module above except `component-factory` and `sample`. Used to deploy snapshots to OSS |
 | `ci` | yes | Same as `all`. Used by CI |
+| `samples` | no | `sample`. Name it with `ci` (`-Pci,samples`) to build everything. Not deployed to OSS |
 | `core-and-components` | no | `spec`, `system-event`, `module`, `scheduler`, `housekeeping`, `serialiser`, `exclusion`, `error-reporting`, `recovery-manager`, `flow`, `configuration-service`, `wiretap`, `security`, `test`, `monitor`, `marshaller`, `component`, `component-factory`, `platform`, `builder`, `compatibility`, `replay`, `persistence`, `cli`, `version` |
 | `top-level-services-and-applications` | no | `platform`, `hospital`, `webconsole`, `topology`, `developer`, `sample`, `transaction` |
 | `release-sign-artifacts` | no | GPG signing for release deployment |
 
 The `archetype-it` profile is defined separately in [developer/mvn-archetype/pom.xml](developer/mvn-archetype/pom.xml).
 The `webconsole-ui-tests` profile, defined in [webconsole/pom.xml](webconsole/pom.xml), adds the console's browser tests. CI runs them in a separate job.
+The sample modules can also be built on their own, once the rest of the build is installed: `mvn --file sample/pom.xml install`.
+CI runs their tests in the GitHub Actions job "Sample Tests".

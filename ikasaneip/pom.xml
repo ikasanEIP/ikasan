@@ -865,7 +865,6 @@
                 <module>replay</module>
                 <module>persistence</module>
                 <module>cli</module>
-                <module>sample</module>
                 <module>ootb</module>
                 <module>version</module>
             </modules>
@@ -909,7 +908,6 @@
                 <module>replay</module>
                 <module>persistence</module>
                 <module>cli</module>
-                <module>sample</module>
                 <module>ootb</module>
                 <module>version</module>
             </modules>
@@ -955,6 +953,22 @@
                 </plugins>
             </build>
 
+        </profile>
+
+        <!--
+            The sample and non-functional test modules. They are not in all or ci, so they are not deployed to OSS
+            and their slow tests are not part of the main build. CI runs their tests in the GitHub Actions job
+            "Sample Tests" (.github/workflows/integration-tests.yml).
+            Name ci with it, as -P switches off the activeByDefault profiles: mvn install -Pci,samples
+        -->
+        <profile>
+            <id>samples</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <modules>
+                <module>sample</module>
+            </modules>
         </profile>
 
         <profile>
