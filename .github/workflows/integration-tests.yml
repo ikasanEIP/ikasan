@@ -2,6 +2,7 @@
 #  - Console Browser Tests: the web console's Playwright tests (see ikasaneip/webconsole/ui-tests/README.md)
 #  - Archetype Integration Tests: generate a project from each Maven archetype and build it
 #    (see ikasaneip/developer/mvn-archetype/Readme.md)
+#  - Sample Tests: the sample and non-functional test modules under ikasaneip/sample (the samples profile)
 # Each job runs on a fresh runner, so it first installs the Ikasan modules it needs, without running their tests.
 name: Integration Tests
 
@@ -119,4 +120,46 @@ jobs:
         with:
           name: archetype-integration-test-reports
           path: ikasaneip/developer/mvn-archetype/*/target/failsafe-reports/
+          if-no-files-found: ignore
+
+  sample-tests:
+    name: Sample Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Cache Maven ${{ env.MAVEN_VERSION }}
+        id: maven-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
+          key: apache-maven-${{ env.MAVEN_VERSION }}
+
+      - name: Install Maven ${{ env.MAVEN_VERSION }}
+        if: steps.maven-cache.outputs.cache-hit != 'true'
+        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
+
+      - name: Put Maven on the PATH
+        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      # The samples use modules from across the build, so install the whole ci build without its tests.
+      - name: Install the Ikasan modules
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -DskipTests -Dmaven.javadoc.skip=true -Pci -B -V
+
+      - name: Run the sample and non-functional tests
+        run: mvn --file ikasaneip/sample/pom.xml --settings .settings.xml clean verify -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -B -V
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-test-reports
+          path: ikasaneip/sample/**/target/*-reports/
           if-no-files-found: ignore

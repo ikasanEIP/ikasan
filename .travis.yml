@@ -28,6 +28,8 @@ stages:
 
 jobs:
   include:
+    # The sample modules are not in the ci or all profiles, so they are neither built here nor deployed to OSS.
+    # Their tests run in GitHub Actions (.github/workflows/integration-tests.yml), with the other slow tests.
     - stage: build
       name: "Build and CI Tests"
       script: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci  -B -V

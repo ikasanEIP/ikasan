@@ -19,8 +19,8 @@ For how the runtime works (event lifecycle, failure handling, transactions), rea
 - **JDK 25 or later.** `ikasaneip/pom.xml` sets `maven.compiler.source`/`target` to 25, and CI runs OpenJDK 26.
 - **Maven 3.9.x.** CI uses 3.9.16.
 - CI is defined in [.travis.yml](.travis.yml) (full build and deploy) and
-  [.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) (console browser tests and
-  archetype integration tests).
+  [.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) (console browser tests,
+  archetype integration tests and sample tests).
 - **Local builds:** `.settings.xml` is written for CI (its `localRepository` is `${user.home}/.m2/repository`).
   Locally, you can leave out `--settings .settings.xml` so Maven uses your own `~/.m2/settings.xml`, and build with JDK 25
   (on macOS: `export JAVA_HOME=$(/usr/libexec/java_home -v 25)`).
@@ -73,6 +73,9 @@ From [CONTRIBUTING.md](CONTRIBUTING.md):
   macOS ignores case, but GitHub and Linux CI do not.
 - **`ikasaneip/documentation` is legacy.** It holds old DocBook guides that are not built. Do not update it. Current docs are Markdown next to each module.
 - **Several Developer Guide screenshots and listings date from Ikasan 3.1.0.** Check them against the code before relying on them.
+- **`sample` is not in the default build.** The `all` and `ci` profiles leave it out, so it is not deployed to OSS.
+  Build it with `-Pci,samples`, or on its own with `mvn --file ikasaneip/sample/pom.xml` once the rest is installed.
+  CI runs its tests in the GitHub Actions job "Sample Tests".
 - **The web console's browser tests are not in the default build.** They need the `webconsole-ui-tests` profile
   (`-Pci,webconsole-ui-tests -pl webconsole/ui-tests`), and Playwright downloads Chromium on the first run.
   CI runs them in the GitHub Actions job "Console Browser Tests".
