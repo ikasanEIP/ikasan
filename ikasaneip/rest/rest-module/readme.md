@@ -12,7 +12,7 @@ Each endpoint requires one of three levels. `ALL` and `WebServiceAdmin`, the aut
 
 | Level | Authorities | Endpoints |
 |---|---|---|
-| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors, exclusions, filters, file filters, module version and the current user |
+| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors and exclusions (including a single error or exclusion), filters, file filters, module version and the current user |
 | write (`@IkasanWrite`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow state and startup mode changes, configuration update and delete, wiretap trigger create and delete, scheduler standby and resume, replay, resubmission |
 | admin (`@IkasanAdmin`) | `ALL`, `WebServiceAdmin` | everything else: in-doubt transactions, log files, filter and file filter changes, persistence, error and exclusion housekeeping, module activation, context listeners |
 
@@ -461,6 +461,117 @@ POST /rest/scheduler/resume
 # Trigger a flow immediately
 GET /rest/scheduler/myModule/myScheduledFlow/dashboard-12345
 ```
+
+## Error Service
+REST endpoints which search the errors reported by this module and return one error.
+
+### GET Errors
+
+| Parameter                            | Value                                                                                               |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Request Method                       | GET                                                                                                 |
+| Service Context                      | {module-root-context}/rest/error/                                                                   |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                               |
+| Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, componentName, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
+| Returns                              | HTTP 200 status with a page of errors, or 400 if a date does not follow the format                  |
+
+Only this module's errors are searched. Each error is returned as in "GET Error" below.
+
+### GET Error
+
+| Parameter                            | Value                                                                       |
+|--------------------------------------|-----------------------------------------------------------------------------|
+| Request Method                       | GET                                                                         |
+| Service Context                      | {module-root-context}/rest/error/{uri}                                      |
+| Requires Path parameter uri          | The `uri` of the error, as returned by the search                           |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                       |
+| Returns                              | HTTP 200 status with the error, or 404 if there is no such error in this module |
+
+`event` is the failed event serialised by the flow, base64 encoded; `eventAsString` is the same event as text.
+`harvested` and `harvestedDateTime` say whether, and when, the error was copied out of the module by a harvesting job
+(for example to the Dashboard). Errors are housekept after their time to live, and can be deleted once harvested.
+
+<details>
+    <summary>Click to view the sample JSON payload provided by the service.</summary>
+<p>
+
+````json
+{
+  "uri": "-1263782631",
+  "moduleName": "myModule",
+  "flowName": "myFlow",
+  "flowElementName": "myConverter",
+  "errorMessage": "Invalid amount",
+  "errorDetail": "java.lang.IllegalArgumentException: Invalid amount\n\tat ...",
+  "exceptionClass": "java.lang.IllegalArgumentException",
+  "action": "ExcludeEvent",
+  "eventLifeIdentifier": "event-1",
+  "eventRelatedIdentifier": null,
+  "event": "rO0ABXQAB3BheWxvYWQ=",
+  "eventAsString": "payload",
+  "timestamp": 1704067200000,
+  "expiry": 1706659200000,
+  "userAction": null,
+  "actionedBy": null,
+  "userActionTimestamp": 0,
+  "harvested": true,
+  "harvestedDateTime": 1704067260000
+}
+````
+
+</p>
+</details>
+
+## Exclusion Service
+REST endpoints which search the events excluded by this module and return one exclusion. Exclusions are resubmitted
+or ignored with the Resubmission Service.
+
+### GET Exclusions
+
+| Parameter                            | Value                                                                                               |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Request Method                       | GET                                                                                                 |
+| Service Context                      | {module-root-context}/rest/exclusion/                                                               |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                               |
+| Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, componentName, identifier, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
+| Returns                              | HTTP 200 status with a page of exclusions, or 400 if a date does not follow the format              |
+
+Only this module's exclusions are searched. Each exclusion is returned as in "GET Exclusion" below.
+
+### GET Exclusion
+
+| Parameter                            | Value                                                                       |
+|--------------------------------------|-----------------------------------------------------------------------------|
+| Request Method                       | GET                                                                         |
+| Service Context                      | {module-root-context}/rest/exclusion/{errorUri}                             |
+| Requires Path parameter errorUri     | The `errorUri` of the exclusion, as returned by the search                  |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                       |
+| Returns                              | HTTP 200 status with the exclusion, or 404 if there is no such exclusion in this module |
+
+`errorUri` is the `uri` of the error that excluded the event (see "GET Error"). `event` is the excluded event serialised
+by the flow, base64 encoded. `harvested` and `harvestedDateTime` say whether, and when, the exclusion was copied out of
+the module by a harvesting job. An exclusion stays in the module until it is resubmitted or ignored, which removes it.
+
+<details>
+    <summary>Click to view the sample JSON payload provided by the service.</summary>
+<p>
+
+````json
+{
+  "id": 7,
+  "errorUri": "-1263782631",
+  "moduleName": "myModule",
+  "flowName": "myFlow",
+  "identifier": "event-1",
+  "event": "rO0ABXQAB3BheWxvYWQ=",
+  "timestamp": 1704067200000,
+  "harvested": false,
+  "harvestedDateTime": 0
+}
+````
+
+</p>
+</details>
 
 ## Wiretap Event Service
 REST endpoint which returns one wiretap event. The paged search is `GET /rest/wiretap/`.

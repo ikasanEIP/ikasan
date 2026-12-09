@@ -51,6 +51,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.ikasan.rest.module.security.IkasanRead;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -128,6 +129,26 @@ public class ErrorApplication
                 HttpStatus.BAD_REQUEST);
         }
 
+    }
+
+    /**
+     * Returns one error occurrence, with its details and event.
+     *
+     * @param uri the error's uri, as returned by the search
+     * @return the error, or HTTP 404 when there is no such error in this module
+     */
+    @RequestMapping(method = RequestMethod.GET,
+        value = "/{uri}")
+    @IkasanRead
+    public ResponseEntity getError(@PathVariable("uri") String uri)
+    {
+        ErrorOccurrence error = (ErrorOccurrence) errorReportingService.find(uri);
+        String moduleName = moduleService.getModules().get(0).getName();
+        if (error == null || !moduleName.equals(error.getModuleName()))
+        {
+            return new ResponseEntity(new ErrorDto("Error [" + uri + "] was not found."), HttpStatus.NOT_FOUND);
+        }
+        return new ResponseEntity(error, HttpStatus.OK);
     }
 
 }

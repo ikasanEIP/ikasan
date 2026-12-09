@@ -1,0 +1,182 @@
+# IKASAN-2843: Errors and exclusions in the console
+
+Status: **in progress** (phase 1 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Decisions D1–D6 are accepted.
+
+## Goal
+
+Small, incremental additions to the new console. This first one lets users:
+- search the module's **errors** and see one error in full;
+- search the module's **exclusions**, see one exclusion with its error, and **resubmit** or **ignore** it;
+- see what was done to exclusions that were resubmitted or ignored, by whom and when;
+- see whether an error or exclusion has been **harvested** (copied to the Dashboard).
+
+## Fixed decisions (carried over from IKASAN-2840)
+
+| | Decision |
+|---|---|
+| Architecture | The console is a browser client of `/rest/**`. Pages are a server-rendered shell; all data and actions go through REST. |
+| JavaScript | Plain ES modules, no third-party JavaScript, no inline scripts or styles (CSP). Bootstrap 5.3 for styling only. |
+| REST compatibility | The Dashboard keeps working. REST changes are additive; existing paths, payloads and status codes keep their meaning. |
+| Security levels | Searches and views are read level (`@IkasanRead`); resubmit and ignore are write level (`@IkasanWrite`). |
+| Changes | A change is sent to REST; on success the page reloads and reads again from REST (`actions.js`); on failure the input stays and the error is shown. Destructive actions ask first. |
+| Searches | The search is kept in the address bar (`search.js`), newest first, 20, 50 or 100 a page, from a `PagedSearchResult`. |
+| Commits | One commit per phase, prefixed `IKASAN-2843`. Each phase leaves the build green and the browser tests passing. |
+
+## What exists today
+
+| Need | Today | Gap |
+|---|---|---|
+| Error search | `GET /rest/error/` (read): flow, component, from/until, paging, order | No tests (`ErrorApplicationTest` does not exist). |
+| One error | `ErrorReportingService.find(uri)` | **No REST endpoint.** |
+| Exclusion search | `GET /rest/exclusion/` (read): flow, component, identifier, from/until, paging, order | No tests (`ExclusionApplicationTest` does not exist). |
+| One exclusion | `ExclusionManagementService.find(errorUri)` | **No REST endpoint.** |
+| Resubmit / ignore | `PUT /rest/resubmission` (write), body `ResubmissionRequestDto` with `action` = `resubmit` or `ignore` | See "Resubmission today" below. |
+| Actioned exclusions | `HospitalManagementService.getExclusionEventActionByErrorUri`, `getActionedExclusions` (a size limit, no paging, no ordering choice) | **No REST endpoint**, and no paged search to build one on. |
+| Harvested flag | `ExclusionEventImpl` and `ErrorOccurrenceImpl` have `isHarvested()` and `getHarvestedDateTime()` with no Jackson annotations | Very likely already in the JSON as `harvested` and `harvestedDateTime`, but no test pins it. |
+
+### How errors, exclusions and actions relate
+
+- An error (`ErrorOccurrence`) has a `uri`. When the error's action is to exclude, an exclusion (`ExclusionEvent`) is
+  stored with `errorUri` = that `uri`. That is the only link between them.
+- **Resubmit and ignore both delete the exclusion** (`HospitalServiceImpl`) and store an `ExclusionEventAction`
+  (`RESUBMIT` or `IGNORED`, who, when, the event). So an exclusion is actioned once: after that it is no longer an
+  exclusion and cannot be resubmitted or ignored again. If a resubmitted event fails again, the flow creates a **new**
+  error and, if excluded again, a **new** exclusion with a new `errorUri`, which can then be resubmitted or ignored.
+- Exclusions are never housekept in the module (`HibernateExclusionEventDao.deleteAllExpired` is unsupported): they
+  stay until they are actioned. Errors are housekept after their time to live, and can be deleted as soon as they are
+  harvested (`deleteOnceHarvested`). So **an exclusion's error may be gone** while the exclusion is still there.
+
+### Harvesting
+
+- The Dashboard's harvesting job copies errors and exclusions out of the module and marks them `harvested = true`
+  with a `harvestedDateTime`. The module's REST search returns the entity classes as they are, so the flag should
+  already be in the response; phase 1 adds a test to pin it rather than adding a field.
+- `ExclusionEventAction` has **no** harvested flag and is not harvested. If a harvested exclusion were resubmitted or
+  ignored in the module, the Dashboard would keep its copy and not be told. That is why the console does not act on
+  harvested exclusions (D4): they are actioned from the Dashboard.
+- Consequence: in a module that a Dashboard harvests, most exclusions are harvested within one harvesting cycle,
+  so the console's Resubmit and Ignore are mainly useful for modules without a Dashboard, or before harvesting runs.
+
+### Resubmission today
+
+- `userName` from the body is written to the **system event**, while the hospital action records the **logged-in**
+  user (`UserUtil.getUser()`). The Dashboard talks to the module through a service account (HTTP Basic), so it
+  must send `userName` for the Dashboard user it acts for; today that name reaches the system event but not the
+  hospital action. A console user, on the other hand, could put someone else's name in the audit trail. Fixed in
+  phase 3 (D2).
+- Kept as they are (D5): `moduleName` from the body, every failure answering `404`, and malformed requests caught
+  by the catch-all.
+
+## Phases
+
+### Phase 1: REST for errors and exclusions (no UI)
+- Tests for the existing searches: `ErrorApplicationTest`, `ExclusionApplicationTest` (MockMvc, as the other
+  `*ApplicationTest` classes), each with the allowed and refused case per level (`AuthorisationAssertions`), the date
+  format `400`, and the `harvested` / `harvestedDateTime` fields in the JSON.
+- `GET /rest/error/{uri}` (read): one error, or `404` when it does not exist or belongs to another module.
+- `GET /rest/exclusion/{errorUri}` (read): one exclusion, or `404` as above.
+- URIs contain `:` and `/` characters: check first whether a path variable survives Spring's path matching; if not,
+  the endpoints take the URI as a query parameter. Pick one form and use it for every endpoint in this ticket.
+- Add the new endpoints to `RestEndpointLevelsTest` and to `rest/rest-module/readme.md`.
+- Done when: each endpoint has tests for found, not found, other module, and each level.
+- Done: `GET /rest/error/{uri}` and `GET /rest/exclusion/{errorUri}` (read level), 404 with a message when there is no
+  such error or exclusion in this module. Path variables are used: error URIs are the error's hash code as text
+  (digits and a leading `-`), which a path variable carries unchanged. `ErrorApplicationTest` and
+  `ExclusionApplicationTest` (9 tests each) cover the searches (filters passed through, this module only, bad date
+  `400`, harvested fields) and the single lookups (found, not found, other module), and refuse a user without a
+  console authority. They use the real `ErrorOccurrenceImpl` and `ExclusionEventImpl` (test-scope dependencies on
+  `ikasan-error-reporting-service` and `ikasan-exclusion-service`), so they check the JSON the endpoints really return.
+- Checked: `harvested` and `harvestedDateTime` were already in the search JSON; no field was added.
+- Readme: new "Error Service" and "Exclusion Service" sections (the searches were not documented before).
+
+### Phase 2: REST for actioned exclusions (no UI)
+Needed before the Exclusions page (D3).
+- Spec (additive): a paged search on `HospitalManagementService`, returning `PagedSearchResult<ExclusionEventAction>`,
+  with the same parameters as the exclusion search: page, size, order by, ascending, module, flow, action
+  (`resubmitted`/`ignored`), actioned by, from, until. Implemented in the hospital DAO with a criteria query and a
+  count, as `HibernateExclusionEventDao` does for exclusions. The existing methods are unchanged.
+- `GET /rest/exclusion/action/` (read): the paged search. `GET /rest/exclusion/action/{errorUri}` (read): one action,
+  or `404`.
+- The event bytes are left out of the search results (only the single action returns them), so a page of results
+  stays small.
+- DAO tests on H2 for the search and count; `ExclusionActionApplicationTest` (or new cases in
+  `ExclusionApplicationTest`) for each endpoint and level; `RestEndpointLevelsTest`; readme.
+- Done when: those tests pass.
+
+### Phase 3: Resubmission records the right user
+- The user is resolved once and used for **both** the hospital action and the system event (D2):
+  - a console call (session login) records the logged-in user; a `userName` in the body is ignored;
+  - a service-account call (HTTP Basic, as the Dashboard makes) records the `userName` from the body when given, else
+    the logged-in account.
+- No status code, path or payload changes (D5).
+- Tests in `ResubmissionApplicationTest`: session call with and without a `userName` in the body, Basic call with and
+  without one, and that the hospital action and system event agree.
+- Readme entry updated to say when `userName` is used.
+- Done when: those tests pass and a Dashboard-style call behaves as before, except that its user now also reaches
+  the hospital action.
+
+### Phase 4: Errors page
+- `ConsolePage("errors", "Errors", "read")`, `PATHS`, `WebSecurityConfig.CONSOLE_PAGES`, `assets/js/pages/errors.js`.
+- Search: flow (select from the module's flows), component, from, until. Results: time, flow, component, error
+  message (shortened), exception class, action, harvested. Newest first, paged.
+- One error (`?error=`): message, exception class, flow and component (linked to their pages in Modules), time,
+  expiry, action, user action / actioned by when set, harvested and when, the stack trace (folded `<details>`), the
+  event as string (reusing `payload.js` for indenting JSON and XML). If an exclusion with this URI exists, a link to it.
+- The browser test module (`ConsoleTestModule`) seeds errors through `ErrorReportingService`, some harvested.
+- Browser tests (`ErrorsPageTest`): search by each field, paging, detail, the link to the exclusion, no console
+  errors or CSP violations, and the page per role.
+- Done when: those tests pass and the page matches the other search pages in look and behaviour.
+
+### Phase 5: Exclusions page: Exclusions and Actioned tabs, resubmit and ignore
+- `ConsolePage("exclusions", "Exclusions", "read")`, as in phase 4, `assets/js/pages/exclusions.js`. The tab is kept
+  in the address bar (`?tab=actioned`) like the rest of the search.
+- **Exclusions tab.** Search: flow, component, identifier, from, until. Results: time, flow, identifier, the error
+  message (from the linked error when it still exists), harvested.
+- One exclusion (`?exclusion=`): its fields, the linked error (or "error no longer held by the module"), harvested
+  and when.
+- Write-level users see **Resubmit** and **Ignore** on an exclusion that is **not harvested**. Each asks first, in a
+  `<dialog>`, saying what will happen (resubmit: the event is sent back into the flow; ignore: the event is dropped;
+  both: the exclusion moves to the Actioned tab).
+- A **harvested** exclusion shows no buttons, only a note that it has been harvested to the Dashboard and is
+  actioned there (D4).
+- After success the exclusion no longer exists, so instead of reloading the same page the console opens its action
+  (`?action=`): resubmitted or ignored, by whom, when. A refused or failed action keeps the page and shows the error.
+- **Actioned tab.** Search: flow, action, actioned by, from, until. Results: when, flow, action, actioned by, comment.
+  One action (`?action=`) shows its fields.
+- The browser test module gets a flow whose consumer implements `ResubmissionService`, and seeds exclusions through
+  `ExclusionManagementService` with serialised events from that flow, one of them harvested, and some actions.
+- Browser tests (`ExclusionsPageTest`): search on both tabs, detail, link to and from the error, resubmit and ignore
+  for a write user (the exclusion moves to Actioned with the logged-in user, a system event is written), no buttons on
+  a harvested exclusion, no buttons and a refused call for a read user, the confirmation can be cancelled, CSRF.
+- Done when: those tests pass.
+
+### Phase 6: Documentation
+- `console-guide.md`: Errors and Exclusions sections (including why harvested exclusions cannot be actioned), with
+  screenshots from the browser-test module.
+- `UpgradePath.md`: the new REST endpoints and spec method, and the change in which user resubmission records.
+- `rest-module/readme.md` checked against the code; `AGENTS.md` "Where to look" if needed.
+
+## Decisions
+
+| | Decision | Status |
+|---|---|---|
+| D1 | Two pages, **Errors** and **Exclusions**, linked to each other, rather than one combined page. They are searched by different fields, and only exclusions have actions. | decided |
+| D2 | Console calls (session login) record the logged-in user. Service-account calls (HTTP Basic, the Dashboard) may send `userName` for the user they act for. Both the hospital action and the system event record the same user. | decided |
+| D3 | The Exclusions page has an **Actioned** tab: what was resubmitted or ignored, by whom and when. The REST search for it is built first (phase 2). | decided |
+| D4 | The console does not resubmit or ignore **harvested** exclusions: the buttons are not shown and a note says they are actioned from the Dashboard. The REST endpoint itself is unchanged, because the Dashboard uses it for exactly those exclusions. | decided |
+| D5 | `PUT /rest/resubmission` keeps its status codes, `moduleName` handling and error answers as they are today. | decided |
+| D6 | No bulk resubmit / ignore in this ticket. Can follow as a separate change using the same endpoint. | decided |
+
+## Risks
+
+- **Large payloads in search results.** Both existing searches return the event bytes for every row (exclusions as
+  base64, errors also as a string). A page of 100 large events can be slow. Mitigation: page size defaults to 20; if
+  needed, a later additive `?withEvent=false` parameter. The new actioned search leaves the bytes out from the start.
+- **Exclusion event is serialised bytes.** It may not be readable text. The page shows the linked error's
+  event-as-string, and the raw exclusion bytes only on request.
+- **Resubmission needs a flow that supports it.** Flows whose consumer is not a `ResubmissionService` fail; the error
+  from REST is shown as it is (`404` with a message, D5).
+- **D4 is enforced in the console only.** A read-write console user could still call `PUT /rest/resubmission`
+  directly for a harvested exclusion. Enforcing it in REST for session calls would need a new refusal answer, which
+  D5 rules out for now.
