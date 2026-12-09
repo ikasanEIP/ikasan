@@ -301,5 +301,18 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- the stored error and exclusion classes, so tests check the JSON the endpoints really return -->
+        <dependency>
+            <groupId>org.ikasan</groupId>
+            <artifactId>ikasan-error-reporting-service</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.ikasan</groupId>
+            <artifactId>ikasan-exclusion-service</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 </project>

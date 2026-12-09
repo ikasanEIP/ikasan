@@ -44,6 +44,7 @@ package org.ikasan.rest.module;
 import org.ikasan.rest.module.dto.ErrorDto;
 import org.ikasan.rest.module.util.DateTimeConverter;
 import org.ikasan.spec.exclusion.ExclusionEvent;
+import org.ikasan.spec.exclusion.ExclusionManagementService;
 import org.ikasan.spec.exclusion.ExclusionSearchService;
 import org.ikasan.spec.module.ModuleService;
 import org.ikasan.spec.search.PagedSearchResult;
@@ -52,6 +53,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.ikasan.rest.module.security.IkasanRead;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -70,6 +72,9 @@ public class ExclusionApplication
 
     @Autowired
     private ExclusionSearchService exclusionSearchService;
+
+    @Autowired
+    private ExclusionManagementService exclusionManagementService;
 
     @Autowired
     /** The module container (effectively holds the DTO) */
@@ -131,6 +136,26 @@ public class ExclusionApplication
                 HttpStatus.BAD_REQUEST);
         }
 
+    }
+
+    /**
+     * Returns one exclusion, with its event.
+     *
+     * @param errorUri the uri of the error that excluded the event, as returned by the search
+     * @return the exclusion, or HTTP 404 when there is no such exclusion in this module
+     */
+    @RequestMapping(method = RequestMethod.GET,
+        value = "/{errorUri}")
+    @IkasanRead
+    public ResponseEntity getExclusion(@PathVariable("errorUri") String errorUri)
+    {
+        ExclusionEvent exclusion = (ExclusionEvent) exclusionManagementService.find(errorUri);
+        String moduleName = moduleService.getModules().get(0).getName();
+        if (exclusion == null || !moduleName.equals(exclusion.getModuleName()))
+        {
+            return new ResponseEntity(new ErrorDto("Exclusion [" + errorUri + "] was not found."), HttpStatus.NOT_FOUND);
+        }
+        return new ResponseEntity(exclusion, HttpStatus.OK);
     }
 
 }
