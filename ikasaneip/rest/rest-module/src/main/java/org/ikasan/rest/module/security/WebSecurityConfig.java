@@ -98,7 +98,7 @@ public class WebSecurityConfig {
      * The console's pages: the root, which redirects to {@value #CONSOLE_HOME}, and one address per page. They must
      * match {@code org.ikasan.web.console.ConsolePage.PAGES}; the browser tests check every page against this chain.
      */
-    static final String[] CONSOLE_PAGES = { "/", "/modules", "/wiretap", "/errors", "/system-events", "/scheduler" };
+    static final String[] CONSOLE_PAGES = { "/", "/modules", "/wiretap", "/errors", "/exclusions", "/system-events", "/scheduler" };
 
     static final String CONSOLE_HOME = "/modules";
 

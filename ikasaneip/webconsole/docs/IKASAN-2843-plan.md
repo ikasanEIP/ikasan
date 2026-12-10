@@ -1,6 +1,6 @@
 # IKASAN-2843: Errors and exclusions in the console
 
-Status: **in progress** (phases 1 to 4 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Status: **in progress** (phases 1 to 5 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
 Decisions D1–D6 are accepted.
 
 ## Goal
@@ -215,6 +215,41 @@ Needed before the Exclusions page (D3).
   for a write user (the exclusion moves to Actioned with the logged-in user, a system event is written), no buttons on
   a harvested exclusion, no buttons and a refused call for a read user, the confirmation can be cancelled, CSRF.
 - Done when: those tests pass.
+- Done: `ConsolePage("exclusions", "Exclusions", "read")` after Errors, `assets/js/pages/exclusions.js`. The two tabs
+  are links (`?tab=actioned` for Actioned), so each tab's search is kept in the address bar like the other pages.
+- Done: `GET /rest/error/uris?uri=..` (read) returns `ErrorSummaryDto` (uri, module, flow, component, message,
+  exception, action, time; no stack trace or event), in the order asked, this module's only; more than 100 uris is
+  `400`. The Exclusions tab fetches the errors of a page in one request and says "The module no longer holds the
+  error." when one is gone. `ErrorApplicationTest` 5 new, `RestEndpointLevelsTest`, readme "GET Errors by uri".
+- Done: one exclusion shows its flow, event id, time and harvested state; its error's component, message, exception
+  and time, with a link to the Errors page; and **Resubmit** and **Ignore** for a write-level user. Each asks first and
+  calls `PUT /rest/resubmission`; on success the console opens what was done, on the Actioned tab, with "The event was
+  resubmitted." or "The event was ignored."; a refused call keeps the page and shows why. A harvested exclusion shows
+  a note to action it from the Dashboard instead (D4); a read-level user sees that the write level is needed.
+- Done: an exclusion that is no longer held says so, or, when it was actioned, who did what and when, with a link to
+  the action. The Errors page now links to the exclusion and to the action.
+- Changed from the plan:
+  - The question before Resubmit and Ignore is `window.confirm`, not a `<dialog>`: the rest of the console asks that
+    way (module activation, scheduler standby, trigger and configuration deletes).
+  - One action is opened with `?tab=actioned&exclusion={errorUri}`, not `?action=`: `action` is the Actioned tab's
+    search filter, and the two clashed. The same parameter opens an exclusion and, on the Actioned tab, what was done
+    with it.
+  - The exclusion's own event is not shown: it is stored serialised, so it is not readable. The page links to the
+    error, which shows the event as text.
+- Fixed (pre-existing): `HibernateErrorReportingServiceDao.find(List<String> uris)` read its results as a stream.
+  Outside a transaction, as the REST API reads, the connection was closed before the stream was read, so the lookup
+  failed with "LogicalConnectionManagedImpl is closed". It now reads a list. `HibernateErrorReportingServiceDaoTest`
+  has a test for the lookup; that test's set-up does not close the connection early, so the browser tests are the
+  ones that would catch the failure again.
+- Browser test module: a third flow, `Resubmission Flow`, started with the module. Its resubmission service records
+  what it receives instead of sending it through the flow, so tests can see that the event really was resubmitted.
+  Exclusions are stored with the payload serialised by the flow's serialiser, as the flow stores them. The other flows
+  stay stopped, as the Modules tests expect; resubmitting to a stopped flow is refused, which one test relies on.
+- Tests: `ExclusionsPageTest` 13 (a read user finds an exclusion and its error but cannot action it, error no longer
+  held, paging, resubmit and ignore with the logged-in user and the system event, cancelling the question, harvested,
+  a refused resubmission, a read user refused by the API, unknown and already actioned exclusions, the Actioned tab's
+  search and one action, the links from the Errors page). All 79 browser tests pass; REST module 331, console jar 15,
+  error reporting 22.
 
 ### Phase 6: Documentation
 - `console-guide.md`: Errors and Exclusions sections (including why harvested exclusions cannot be actioned), with

@@ -57,6 +57,9 @@ import org.ikasan.spec.component.routing.SingleRecipientRouter;
 import org.ikasan.spec.component.transformation.Converter;
 import org.ikasan.spec.configuration.ConfiguredResource;
 import org.ikasan.spec.flow.Flow;
+import org.ikasan.spec.module.ModuleService;
+import org.ikasan.spec.resubmission.ResubmissionEventFactory;
+import org.ikasan.spec.resubmission.ResubmissionService;
 import org.ikasan.spec.module.Module;
 import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.wiretap.WiretapService;
@@ -77,6 +80,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A module the browser tests log in to: two flows, an in-memory database and a user for each console role.
@@ -92,6 +97,14 @@ public final class ConsoleTestModule
 
     /** A flow with one component of each common kind and a router, to show the order of a flow's components. */
     public static final String ORDER_FLOW_NAME = "Order Flow";
+
+    /**
+     * A running flow that accepts resubmitted events. Its resubmission service records what it receives instead of
+     * sending it through the flow, so that tests can see that an event was resubmitted.
+     */
+    public static final String RESUBMISSION_FLOW_NAME = "Resubmission Flow";
+
+    private static final List<Object> RESUBMITTED_EVENTS = new CopyOnWriteArrayList<>();
 
     /** Seeded by the Ikasan database set-up, with the {@code ALL} authority. */
     public static final TestUser ADMIN = new TestUser("admin", "admin", null);
@@ -127,6 +140,7 @@ public final class ConsoleTestModule
         ikasanApplication.run(module(ikasanApplication.getBuilderFactory()));
         baseUrl = "http://127.0.0.1:" + port + CONTEXT_PATH + "/";
         createUsers();
+        moduleService().startFlow(MODULE_NAME, RESUBMISSION_FLOW_NAME, "ui-tests");
     }
 
     public static synchronized ConsoleTestModule get()
@@ -232,20 +246,36 @@ public final class ConsoleTestModule
         return occurrence.getUri();
     }
 
-    /** Stores the exclusion of an error's event, as the flow does when the error's action is to exclude it. */
-    @SuppressWarnings("unchecked")
+    /** Stores the exclusion of an error's event in the test flow, with the event id as its payload. */
     public void exclude(String errorUri, String eventId, boolean harvested)
+    {
+        exclude(FLOW_NAME, errorUri, eventId, eventId, harvested);
+    }
+
+    /**
+     * Stores the exclusion of an error's event, as the flow does when the error's action is to exclude it. The payload
+     * is serialised with the flow's serialiser, as the flow stores it, so that it can be resubmitted.
+     */
+    @SuppressWarnings("unchecked")
+    public void exclude(String flowName, String errorUri, String eventId, String payload, boolean harvested)
     {
         ExclusionEventDao<String, ExclusionEventImpl> dao =
             ikasanApplication.getBean("exclusionServiceExclusionEventDao", ExclusionEventDao.class);
-        ExclusionEventImpl exclusion = new ExclusionEventImpl(MODULE_NAME, FLOW_NAME, eventId,
-            eventId.getBytes(StandardCharsets.UTF_8), errorUri);
+        Flow flow = (Flow) moduleService().getModule(MODULE_NAME).getFlow(flowName);
+        byte[] event = (byte[]) flow.getSerialiserFactory().getDefaultSerialiser().serialise(payload);
+        ExclusionEventImpl exclusion = new ExclusionEventImpl(MODULE_NAME, flowName, eventId, event, errorUri);
         if (harvested)
         {
             exclusion.setHarvested(true);
             exclusion.setHarvestedDateTime(System.currentTimeMillis());
         }
         inTransaction(() -> dao.save(exclusion));
+    }
+
+    /** The events resubmitted to {@link #RESUBMISSION_FLOW_NAME} so far. */
+    public List<Object> resubmittedEvents()
+    {
+        return List.copyOf(RESUBMITTED_EVENTS);
     }
 
     /**
@@ -258,6 +288,12 @@ public final class ConsoleTestModule
         HospitalDao dao = ikasanApplication.getBean("hospitalDao", HospitalDao.class);
         inTransaction(() -> dao.saveOrUpdate(new ExclusionEventActionImpl(errorUri, actionedBy, action,
             new byte[0], MODULE_NAME, FLOW_NAME)));
+    }
+
+    private ModuleService moduleService()
+    {
+        ModuleService moduleService = ikasanApplication.getBean(ModuleService.class);
+        return moduleService;
     }
 
     private void inTransaction(Runnable work)
@@ -295,7 +331,34 @@ public final class ConsoleTestModule
                     .producer("Large Order Producer", builderFactory.getComponentBuilder().devNullProducer().build()))
                 .otherwise(builderFactory.getRouteBuilder()
                     .producer("Small Order Producer", builderFactory.getComponentBuilder().devNullProducer().build()));
-        return moduleBuilder.addFlow(flow).addFlow(orderFlow).build();
+        Flow resubmissionFlow = moduleBuilder.getFlowBuilder(RESUBMISSION_FLOW_NAME)
+            .withDescription("Takes resubmitted events")
+            .withResubmissionService(new RecordingResubmissionService())
+            .consumer("Resubmission Consumer", builderFactory.getComponentBuilder().scheduledConsumer()
+                .setCronExpression("0 0 0 1 1 ?")
+                .setConfiguredResourceId("uiTestResubmissionConsumer")
+                .setScheduledJobGroupName("uiTestGroup")
+                .setScheduledJobName("uiTestResubmissionJob")
+                .build())
+            .producer("Resubmission Producer", builderFactory.getComponentBuilder().devNullProducer().build())
+            .build();
+        return moduleBuilder.addFlow(flow).addFlow(orderFlow).addFlow(resubmissionFlow).build();
+    }
+
+    /** Records each resubmitted event, for {@link #resubmittedEvents()}. */
+    public static class RecordingResubmissionService implements ResubmissionService<Object>
+    {
+        @Override
+        public void onResubmission(Object event)
+        {
+            RESUBMITTED_EVENTS.add(event);
+        }
+
+        @Override
+        public void setResubmissionEventFactory(ResubmissionEventFactory resubmissionEventFactory)
+        {
+            // events are recorded, not sent through the flow
+        }
     }
 
     /** A converter with its own configuration, so that its page shows a component configuration. */

@@ -115,6 +115,28 @@ public class HibernateErrorReportingServiceDaoTest
     }
 
     /**
+     * Finds several errors by uri, leaving out uris with no error. In a running module, reading these results as a
+     * stream outside a transaction failed because the connection was closed first; that case is covered by the
+     * console's browser tests ({@code ExclusionsPageTest}), as this test's set-up does not close it.
+     */
+    @DirtiesContext
+    @Test
+    public void test_find_by_uris()
+    {
+        ErrorOccurrenceImpl first = new ErrorOccurrenceImpl("moduleName", "flowName", "firstComponent", "error detail", exception.getMessage(), exception.getClass().getName(), ErrorReportingService.DEFAULT_TIME_TO_LIVE);
+        ErrorOccurrenceImpl second = new ErrorOccurrenceImpl("moduleName", "flowName", "secondComponent", "error detail", exception.getMessage(), exception.getClass().getName(), ErrorReportingService.DEFAULT_TIME_TO_LIVE);
+        errorReportingServiceDao.save(first);
+        errorReportingServiceDao.save(second);
+
+        java.util.Map<String, ErrorOccurrence> found =
+            errorReportingServiceDao.find(List.of(first.getUri(), second.getUri(), "unknown"));
+
+        Assert.assertEquals(2, found.size());
+        Assert.assertEquals(first, found.get(first.getUri()));
+        Assert.assertEquals(second, found.get(second.getUri()));
+    }
+
+    /**
      * Test exclusion
      */
     @DirtiesContext

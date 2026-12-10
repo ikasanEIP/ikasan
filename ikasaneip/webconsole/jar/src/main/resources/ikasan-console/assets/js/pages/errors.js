@@ -5,6 +5,7 @@
  *   GET rest/error/{uri}
  *   GET rest/exclusion/{errorUri}          the exclusion of an error whose action excluded the event
  *   GET rest/exclusion/action/{errorUri}   what a user did with that exclusion, once it is no longer held
+ * The exclusion and the action link to the Exclusions page.
  *   GET rest/metadata/module/{module}      flow and component names for the search form
  */
 import { get, moduleName, showError } from '../api.js';
@@ -171,7 +172,9 @@ async function exclusionView(uri) {
                 ['Excluded', formatTime(exclusion.timestamp)],
                 ['Event id', exclusion.identifier],
                 ['Harvested', harvested(exclusion)]
-            ]));
+            ]),
+            h('p', { class: 'mt-3 mb-0' }, h('a', { href: `exclusions?${new URLSearchParams({ exclusion: uri })}` },
+                'Open the exclusion, to resubmit or ignore it')));
     }
     const action = await getIfFound(`rest/exclusion/action/${path}`);
     if (action) {
@@ -181,7 +184,9 @@ async function exclusionView(uri) {
                 ['Action', EXCLUSION_ACTIONS[action.action] || action.action],
                 ['Actioned by', action.actionedBy],
                 ['Actioned', formatTime(action.timestamp)]
-            ]));
+            ]),
+            h('p', { class: 'mt-3 mb-0' },
+                h('a', { href: `exclusions?${new URLSearchParams({ tab: 'actioned', exclusion: uri })}` }, 'Open the action')));
     }
     return card({ label: 'Exclusion', title: 'Exclusion' },
         h('p', { class: 'note text-body-secondary mb-0' },

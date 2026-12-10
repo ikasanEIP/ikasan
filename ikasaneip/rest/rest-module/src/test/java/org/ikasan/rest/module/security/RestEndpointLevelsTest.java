@@ -76,7 +76,7 @@ public class RestEndpointLevelsTest
         "GET /rest/configuration/{moduleName}/{flowName}/{componentName}",
         "GET /rest/configuration/{moduleName}/{flowName}/{componentName}/invoker",
         "GET /rest/error/",
-        "GET /rest/error/{uri}",
+        "GET /rest/error/uris", "GET /rest/error/{uri}",
         "GET /rest/exclusion/",
         "GET /rest/exclusion/action/",
         "GET /rest/exclusion/action/{errorUri}",
