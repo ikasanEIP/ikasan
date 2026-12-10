@@ -147,9 +147,9 @@ REST endpoints which allows user to resubmit or ignore excluded events.
 |--------------------------------------|------------------------------------------------------------------------------------------------------------------|
 | Request Method                       | PUT                                                                                                              |
 | Service Context                      | {module-root-context}/rest/resubmission                                                                          |
-| Requires 'Authorization' HTTP Header | Basic {TOKEN}                                                                                                    |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                                            |
 | Payload                              | A json serialised [ResubmissionRequestDto](src/main/java/org/ikasan/rest/module/dto/ResubmissionRequestDto.java) |
-| Returns                              | HTTP 200 status if startup type was changed successfully.                                                        |
+| Returns                              | HTTP 200 status if the exclusion was resubmitted or ignored, 400 for an unknown action, 404 if it failed         |
 
 <details>
     <summary>Click to view the sample JSON payload expected by the service.</summary>
@@ -160,12 +160,19 @@ REST endpoints which allows user to resubmit or ignore excluded events.
   "action": "resubmit|ignore",
   "errorUri": "string",
   "flowName": "string",
-  "moduleName": "string"
+  "moduleName": "string",
+  "userName": "string (optional)"
 }
 ````
  
 </p>
 </details>
+
+The user recorded against the action (in the hospital's actioned exclusions and in the system event) is:
+- for a request from a logged-in session (the console): the logged-in user. `userName` is ignored, so a console user
+  cannot record an action under someone else's name;
+- for any other request, such as HTTP Basic through a service account (the Dashboard): `userName` when given, so the
+  Dashboard can record the user it acts for, otherwise the account that sent the request.
 
 
 ## Replay Service

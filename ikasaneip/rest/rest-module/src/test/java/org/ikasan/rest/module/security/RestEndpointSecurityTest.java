@@ -41,16 +41,19 @@
 package org.ikasan.rest.module.security;
 
 import org.ikasan.rest.module.ModuleControlApplication;
+import org.ikasan.rest.module.ResubmissionApplication;
 import org.ikasan.rest.module.SchedulerApplication;
 import org.ikasan.rest.module.UserApplication;
 import org.ikasan.security.service.authentication.CustomAuthenticationProvider;
 import org.ikasan.security.service.authentication.IkasanAuthentication;
 import org.ikasan.spec.dashboard.DashboardRestService;
+import org.ikasan.spec.hospital.service.HospitalService;
 import org.ikasan.spec.module.ModuleActivator;
 import org.ikasan.spec.module.ModuleContainer;
 import org.ikasan.spec.module.ModuleService;
 import org.ikasan.spec.security.service.AuthenticationService;
 import org.ikasan.spec.security.service.AuthenticationServiceException;
+import org.ikasan.spec.systemevent.SystemEventService;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -96,7 +99,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @RunWith(SpringJUnit4ClassRunner.class)
 @SpringBootTest(classes = { WebSecurityConfig.class, SchedulerApplication.class, ModuleControlApplication.class,
-    UserApplication.class, RestEndpointSecurityTest.TestConfig.class })
+    UserApplication.class, ResubmissionApplication.class, RestEndpointSecurityTest.TestConfig.class })
 public class RestEndpointSecurityTest
 {
     private static final String USER = "admin";
@@ -106,6 +109,9 @@ public class RestEndpointSecurityTest
     private static final String STANDBY = "/rest/scheduler/standby";
     private static final String MODULE_CONTROL = "/rest/moduleControl";
     private static final String STOP_FLOW = "{\"moduleName\":\"testModule\",\"flowName\":\"testFlow\",\"action\":\"stop\"}";
+    private static final String RESUBMISSION = "/rest/resubmission";
+    private static final String RESUBMIT_AS_SOMEONE = "{\"moduleName\":\"testModule\",\"flowName\":\"testFlow\","
+        + "\"errorUri\":\"123\",\"action\":\"resubmit\",\"userName\":\"dashboardUser\"}";
 
     @Autowired
     private WebApplicationContext webApplicationContext;
@@ -127,6 +133,12 @@ public class RestEndpointSecurityTest
 
     @MockitoBean
     private DashboardRestService moduleMetadataDashboardRestService;
+
+    @MockitoBean
+    private HospitalService hospitalService;
+
+    @MockitoBean
+    private SystemEventService systemEventService;
 
     private MockMvc mockMvc;
 
@@ -239,6 +251,30 @@ public class RestEndpointSecurityTest
             .contentType(MediaType.APPLICATION_JSON).content(STOP_FLOW))
             .andExpect(status().isOk());
         Mockito.verify(moduleService).stopFlow("testModule", "testFlow", USER);
+    }
+
+    // ---- PUT with a JSON body naming a user: resubmission ----
+
+    @Test
+    public void session_resubmission_records_logged_in_user_not_the_one_in_the_body() throws Exception
+    {
+        mockMvc.perform(put(RESUBMISSION).session(login(WRITE_USER)).with(csrf().asHeader())
+            .contentType(MediaType.APPLICATION_JSON).content(RESUBMIT_AS_SOMEONE))
+            .andExpect(status().isOk());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "123", WRITE_USER);
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:123",
+            "Resubmitting Exclusion", WRITE_USER);
+    }
+
+    @Test
+    public void basic_resubmission_records_user_in_the_body() throws Exception
+    {
+        mockMvc.perform(put(RESUBMISSION).with(httpBasic(USER, PASSWORD))
+            .contentType(MediaType.APPLICATION_JSON).content(RESUBMIT_AS_SOMEONE))
+            .andExpect(status().isOk());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "123", "dashboardUser");
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:123",
+            "Resubmitting Exclusion", "dashboardUser");
     }
 
     // ---- login through the production provider ----
