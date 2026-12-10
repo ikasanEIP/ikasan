@@ -4,6 +4,7 @@ import org.hamcrest.core.IsInstanceOf;
 import org.ikasan.rest.module.dto.ResubmissionRequestDto;
 import org.ikasan.spec.hospital.service.HospitalService;
 import org.ikasan.spec.systemevent.SystemEventService;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -14,7 +15,12 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
@@ -26,6 +32,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import static org.junit.Assert.assertEquals;
 
@@ -144,9 +153,124 @@ public class ResubmissionApplicationTest
     }
 
 
+    @After
+    public void clearLogin()
+    {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    public void resubmit_from_console_session_records_logged_in_user_not_the_one_in_the_body() throws Exception
+    {
+        MvcResult result = mockMvc.perform(consoleRequest("resubmit", "someoneElse")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "TEST", CONSOLE_USER);
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Resubmitting Exclusion", CONSOLE_USER);
+    }
+
+    @Test
+    public void ignore_from_console_session_without_user_in_body_records_logged_in_user() throws Exception
+    {
+        MvcResult result = mockMvc.perform(consoleRequest("ignore", null)).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).ignore("testModule", "testFlow", "TEST", CONSOLE_USER);
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Ignoring Exclusion", CONSOLE_USER);
+    }
+
+    @Test
+    public void resubmit_from_service_account_records_user_in_the_body() throws Exception
+    {
+        MvcResult result = mockMvc.perform(serviceAccountRequest("resubmit", "dashboardUser")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "TEST", "dashboardUser");
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Resubmitting Exclusion", "dashboardUser");
+    }
+
+    @Test
+    public void ignore_from_service_account_records_user_in_the_body() throws Exception
+    {
+        MvcResult result = mockMvc.perform(serviceAccountRequest("ignore", "dashboardUser")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).ignore("testModule", "testFlow", "TEST", "dashboardUser");
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Ignoring Exclusion", "dashboardUser");
+    }
+
+    @Test
+    public void resubmit_from_service_account_without_user_in_body_records_the_account() throws Exception
+    {
+        MvcResult result = mockMvc.perform(serviceAccountRequest("resubmit", null)).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "TEST", SERVICE_ACCOUNT);
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Resubmitting Exclusion", SERVICE_ACCOUNT);
+    }
+
+    @Test
+    public void resubmit_from_service_account_with_blank_user_in_body_records_the_account() throws Exception
+    {
+        MvcResult result = mockMvc.perform(serviceAccountRequest("resubmit", " ")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        Mockito.verify(hospitalService).resubmit("testModule", "testFlow", "TEST", SERVICE_ACCOUNT);
+        Mockito.verify(systemEventService).logSystemEvent("testModule", "testModule-testFlow:TEST",
+            "Resubmitting Exclusion", SERVICE_ACCOUNT);
+    }
+
+    private static final String CONSOLE_USER = "consoleUser";
+
+    private static final String SERVICE_ACCOUNT = "dashboardServiceAccount";
+
+    /** A request from the console: the form login keeps the security context in the session. */
+    private RequestBuilder consoleRequest(String action, String userName)
+    {
+        SecurityContext context = logIn(CONSOLE_USER);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        return MockMvcRequestBuilders.put("/rest/resubmission")
+                                     .session(session)
+                                     .content(createResubmissionRequestDto("TEST", action, userName))
+                                     .accept(MediaType.APPLICATION_JSON_VALUE)
+                                     .contentType(MediaType.APPLICATION_JSON_VALUE);
+    }
+
+    /** A request from the Dashboard: HTTP Basic through a service account, no session. */
+    private RequestBuilder serviceAccountRequest(String action, String userName)
+    {
+        logIn(SERVICE_ACCOUNT);
+        String basic = Base64.getEncoder().encodeToString((SERVICE_ACCOUNT + ":secret").getBytes(StandardCharsets.UTF_8));
+        return MockMvcRequestBuilders.put("/rest/resubmission")
+                                     .header("Authorization", "Basic " + basic)
+                                     .content(createResubmissionRequestDto("TEST", action, userName))
+                                     .accept(MediaType.APPLICATION_JSON_VALUE)
+                                     .contentType(MediaType.APPLICATION_JSON_VALUE);
+    }
+
+    private static SecurityContext logIn(String user)
+    {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new TestingAuthenticationToken(user, null, "WebServiceAdmin"));
+        SecurityContextHolder.setContext(context);
+        return context;
+    }
+
     private String createResubmissionRequestDto(String errorUri,String action)
     {
+        return createResubmissionRequestDto(errorUri, action, null);
+    }
+
+    private String createResubmissionRequestDto(String errorUri, String action, String userName)
+    {
         ResubmissionRequestDto dto = new ResubmissionRequestDto("testModule", "testFlow", errorUri, action);
+        dto.setUserName(userName);
         return mapper.writeValueAsString(dto);
     }
 }

@@ -1,6 +1,6 @@
 # IKASAN-2843: Errors and exclusions in the console
 
-Status: **in progress** (phases 1 and 2 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Status: **in progress** (phases 1 to 3 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
 Decisions D1–D6 are accepted.
 
 ## Goal
@@ -138,6 +138,18 @@ Needed before the Exclusions page (D3).
 - Readme entry updated to say when `userName` is used.
 - Done when: those tests pass and a Dashboard-style call behaves as before, except that its user now also reaches
   the hospital action.
+- Done: `UserUtil.getUser(request, userName)` resolves the user once, and `ResubmissionApplication` passes it to both
+  the hospital action and the system event. A request is a console call when its security context is held in the
+  HTTP session: the form login stores it there, while HTTP Basic authenticates each request and stores nothing. So a
+  Basic call that also carries a console session cookie counts as a console call, and a console user cannot pass as a
+  service account by adding an `Authorization` header. A blank `userName` counts as none.
+- Tests: `ResubmissionApplicationTest` 6 new (session with and without a `userName`, Basic with, without and with a
+  blank one, for resubmit and ignore, each checking the hospital action and the system event).
+  `RestEndpointSecurityTest` 2 new, through the real filter chain and login: a session call records the logged-in
+  user, a Basic call records the `userName` from the body.
+- Readme: the resubmission entry lists `userName` and says which user is recorded.
+- Not changed: the other endpoints that take a user name (flow control, replay, wiretap, configuration) still record
+  the name in the body for console calls too. They can move to `UserUtil.getUser(request, userName)` in a later change.
 
 ### Phase 4: Errors page
 - `ConsolePage("errors", "Errors", "read")`, `PATHS`, `WebSecurityConfig.CONSOLE_PAGES`, `assets/js/pages/errors.js`.

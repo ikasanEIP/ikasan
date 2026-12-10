@@ -51,10 +51,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.ikasan.rest.module.security.IkasanWrite;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-
-import java.security.Principal;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * @author Ikasan Development Team
@@ -75,23 +73,25 @@ public class ResubmissionApplication
      * REST endpoint to re-submit or ignore excluded event.
      *
      * @param requestDto The request dto describing resubmission being performed.
+     * @param request The request, to tell a console call from a service-account call (see {@link UserUtil#getUser(HttpServletRequest, String)}).
      *
      * @return ResponseEntity with HTTP status 200 if successful or 404 if request failed
      */
     @RequestMapping(method = RequestMethod.PUT)
     @IkasanWrite
-    public ResponseEntity resubmit(@RequestBody ResubmissionRequestDto requestDto)
+    public ResponseEntity resubmit(@RequestBody ResubmissionRequestDto requestDto, HttpServletRequest request)
     {
         try
         {
             logger.debug("Request " + requestDto);
-            String userName = requestDto.getUserName()!=null?requestDto.getUserName():UserUtil.getUser();
+            // the hospital action and the system event record the same user
+            String userName = UserUtil.getUser(request, requestDto.getUserName());
             switch (requestDto.getAction())
             {
             case "ignore":
                 this.hospitalService.ignore(requestDto.getModuleName(), requestDto.getFlowName(),
                     requestDto.getErrorUri(),
-                    UserUtil.getUser());
+                    userName);
                 systemEventService.logSystemEvent(
                     requestDto.getModuleName(),
                     "%s-%s:%s".formatted(requestDto.getModuleName(), requestDto.getFlowName(), requestDto.getErrorUri()),
@@ -101,7 +101,7 @@ public class ResubmissionApplication
             case "resubmit":
                 this.hospitalService.resubmit(requestDto.getModuleName(), requestDto.getFlowName(),
                     requestDto.getErrorUri(),
-                    UserUtil.getUser());
+                    userName);
                 systemEventService.logSystemEvent(
                     requestDto.getModuleName(),
                     "%s-%s:%s".formatted(requestDto.getModuleName(), requestDto.getFlowName(), requestDto.getErrorUri()),
