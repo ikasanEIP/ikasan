@@ -1,6 +1,6 @@
 # IKASAN-2843: Errors and exclusions in the console
 
-Status: **in progress** (phases 1 to 5 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Status: **done** (phases 1 to 6). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
 Decisions D1–D6 are accepted.
 
 ## Goal
@@ -257,6 +257,19 @@ Needed before the Exclusions page (D3).
   screenshots from the browser-test module.
 - `UpgradePath.md`: the new REST endpoints and spec method, and the change in which user resubmission records.
 - `rest-module/readme.md` checked against the code; `AGENTS.md` "Where to look" if needed.
+- Done (guide): `console-guide.md` has two new sections, 7 "Errors" and 8 "Exclusions" (the later sections are
+  renumbered). Errors covers the search, the error actions, one error with its stack trace, event and exclusion, and
+  harvesting. Exclusions covers what resubmit and ignore do, both tabs, who can action an exclusion, why a harvested
+  one cannot be actioned in the console, what resubmission needs from the flow, and which user is recorded. The
+  addresses table, the write level and the introduction mention the new pages. Five screenshots in `images/`
+  (`console-errors`, `console-error`, `console-exclusions`, `console-exclusion`, `console-actioned`) were taken from the
+  browser-test module with Playwright at 1280x800, as for IKASAN-2840; the screenshot test was not committed.
+- Done (upgrade notes): an "Errors and exclusions in the console (IKASAN-2843)" section at the top of the root
+  `UpgradePath.md`: the new pages and levels, the harvested rule, which user resubmission records before and after,
+  the new REST endpoints, the `componentName` exclusion filter that never worked, the new spec interface, the new
+  `HospitalDao.find` method, the new dependencies and the DAO fix.
+- Checked: `rest-module/readme.md` matches the endpoints' paths, parameters, defaults and status codes. `AGENTS.md`
+  already points to the console guide and to the error-handling modules; no change.
 
 ## Decisions
 

@@ -1,7 +1,8 @@
 # Ikasan module console: user guide
 
 Every Ikasan integration module comes with a browser console. Use it to see the module's flows and components, start
-and stop flows, change configuration, capture events with wiretaps, and look at system events and the scheduler.
+and stop flows, change configuration, capture events with wiretaps, look at errors, resubmit or ignore excluded
+events, and look at system events and the scheduler.
 
 The console reads and changes everything through the module's [REST API](../../rest/rest-module/readme.md). A user
 can only see and do what the REST API allows them.
@@ -17,11 +18,13 @@ To upgrade from that console, see the [upgrade notes](../../../UpgradePath.md).
 4. [Flow page](#4-flow-page)
 5. [Component page](#5-component-page)
 6. [Wiretap events](#6-wiretap-events)
-7. [System events](#7-system-events)
-8. [Scheduler](#8-scheduler)
-9. [REST API](#9-rest-api)
-10. [Settings](#10-settings)
-11. [Not in the console](#11-not-in-the-console)
+7. [Errors](#7-errors)
+8. [Exclusions](#8-exclusions)
+9. [System events](#9-system-events)
+10. [Scheduler](#10-scheduler)
+11. [REST API](#11-rest-api)
+12. [Settings](#12-settings)
+13. [Not in the console](#13-not-in-the-console)
 
 ## 1. Opening the console
 
@@ -44,6 +47,8 @@ The console's addresses, below the context path:
 | `/login` | Login page |
 | `/modules` | The module and its flows; `?flow=` shows a flow, `?flow=&element=` one of its components |
 | `/wiretap` | Wiretap event search; `?event=` shows one event |
+| `/errors` | Error search; `?error=` shows one error |
+| `/exclusions` | Exclusion search; `?exclusion=` shows one exclusion. `?tab=actioned` searches what was resubmitted or ignored, and `?tab=actioned&exclusion=` shows one of those |
 | `/system-events` | System event search |
 | `/scheduler` | Scheduler state and triggers |
 
@@ -59,7 +64,7 @@ against the Ikasan Dashboard when the module is set up to authenticate through i
 
 A new module has one user, `admin` with password `admin`, who has every authority. Change that password, or disable
 the user, before the module is used in earnest. The console has no pages for managing users (see
-[Not in the console](#11-not-in-the-console)).
+[Not in the console](#13-not-in-the-console)).
 
 What a user can do depends on their authorities. The console hides what a user cannot use, and the module refuses it
 anyway.
@@ -67,7 +72,7 @@ anyway.
 | Level | Authorities | In the console |
 |---|---|---|
 | read | `ReadBlueConsole` (and every authority below) | See every page. The header shows a **read only** badge. |
-| write | `WriteBlueConsole`, `WebServiceAdmin`, `ALL` | Also: start, stop, pause and resume flows; change startup types; save and delete configuration; add and delete wiretap triggers; put the scheduler in standby and resume it. |
+| write | `WriteBlueConsole`, `WebServiceAdmin`, `ALL` | Also: start, stop, pause and resume flows; change startup types; save and delete configuration; add and delete wiretap triggers; resubmit and ignore exclusions; put the scheduler in standby and resume it. |
 | admin | `WebServiceAdmin`, `ALL` | Also: activate and deactivate the module. |
 
 A user who can log in but has none of these authorities sees a **No access** message instead of the pages.
@@ -200,7 +205,104 @@ back to the same search.
 
 Expired events are removed by the module's scheduled housekeeping.
 
-## 7. System events
+## 7. Errors
+
+**Errors** searches the errors the module has recorded: each time a flow fails on an event, the module stores the
+exception, where it happened and, usually, the event.
+
+![Error search](images/console-errors.png)
+
+Search by **Flow**, **Component**, **From** and **Until**. Results are newest first, a page at a time, and show the
+error's flow and component, its message (long messages are shortened; point at one to see all of it), the
+exception's class, the **action** the flow's exception rules took, and whether the error has been **harvested**.
+
+| Action | Meaning |
+|---|---|
+| `Stop` | The flow stopped in error. |
+| `Retry (delay=…, maxRetries=…)`, `ScheduledRetry (cronExpression=…, maxRetries=…)` | The flow went into `recovering` and retries the event as shown. |
+| `ExcludeEvent` | The event was taken out of the flow and stored as an exclusion (see [Exclusions](#8-exclusions)). |
+| `Ignore` | The error was recorded and the flow carried on. |
+
+The search leaves out errors that have been marked as dealt with by a user. The console does not mark errors; other
+tools that manage the module's errors can. Such an error can still be opened by its address.
+
+Select an error's time to open it.
+
+![Error](images/console-error.png)
+
+The error page shows the message, the exception, the flow and component (linked to their pages under
+[Modules](#3-modules-page)), when it happened and when it expires, the action, the event's id, and whether and when it
+was harvested. **Stack trace** opens the full stack trace. **Event** shows the event as it was when the error happened,
+indented for reading as on the wiretap event page, or says that no event was recorded.
+
+When the action was `ExcludeEvent`, an **Exclusion** section says what became of the excluded event:
+
+- it is still excluded, and waits to be resubmitted or ignored, with a link to the exclusion;
+- it was resubmitted or ignored, by whom and when, with a link to what was done;
+- the module no longer holds either.
+
+Errors expire and are removed by the module's scheduled housekeeping. A module can also be set up to delete errors as
+soon as they are harvested.
+
+### Harvested
+
+A module that is looked after by an Ikasan Dashboard has its errors and exclusions copied to the Dashboard regularly,
+on the module's harvesting schedule. This is called harvesting. A harvested error or exclusion says **Yes**, with the
+time it was copied. The module keeps its own copy until it expires; the Dashboard keeps its copy.
+
+## 8. Exclusions
+
+When a flow's exception rules exclude an event, the event is taken out of the flow so the flow can carry on with the
+next one. The event is stored as an **exclusion**, linked to the error that excluded it. An exclusion stays in the
+module until somebody decides what to do with it:
+
+- **Resubmit** sends the event back into the flow, to be processed again;
+- **Ignore** drops the event: it is not processed.
+
+Either way the exclusion is removed, and what was done, by whom and when is kept for 30 days under the **Actioned**
+tab. An exclusion is resubmitted or ignored only once. If a resubmitted event fails again, the flow records a new error,
+and, if the event is excluded again, a new exclusion.
+
+### Exclusions tab
+
+![Exclusion search](images/console-exclusions.png)
+
+Search by **Flow**, **Event id** (exact match), **From** and **Until**. Results are newest first and show when the
+event was excluded, the flow, the component and error message from the error that excluded it, the event id, and
+whether the exclusion has been [harvested](#harvested). If the module no longer holds the error, the row says so.
+
+To find the exclusions of one component, search for its errors on the [Errors](#7-errors) page and follow the link
+from an error to its exclusion.
+
+Select an exclusion's time to open it.
+
+![Exclusion](images/console-exclusion.png)
+
+The exclusion page shows the exclusion, its error (with a link to the error page, which has the stack trace and the
+event), and **Resubmit or ignore**:
+
+- Write-level users get **Resubmit** and **Ignore**. Each asks you to confirm first. When it is done, the page shows
+  what was done, under the Actioned tab, with a message such as "The event was resubmitted.". If the module refuses,
+  the page stays and shows why; for example, an event cannot be resubmitted while its flow is stopped.
+- Read-level users see that resubmitting or ignoring needs the write level.
+- A **harvested** exclusion has no buttons. It must be resubmitted or ignored from the Dashboard, so that the
+  Dashboard knows what was done with it: the Dashboard is not told about what is done in the module's console.
+
+Resubmitting needs a flow that can take events back (a flow with a resubmission service, usually provided by its
+consumer), and the flow must be running or paused. Otherwise the module refuses, and the page says why.
+
+The user recorded for a resubmit or ignore, on the Actioned tab and in the [system events](#9-system-events), is the
+user logged in to the console.
+
+### Actioned tab
+
+![Actioned exclusions](images/console-actioned.png)
+
+Lists exclusions that were resubmitted or ignored in the last 30 days, newest first. Search by **Flow**, **Action**
+(resubmitted or ignored), **Actioned by** (exact match), **From** and **Until**. Select a time to see what was done,
+by whom and when, with links to the flow and the error.
+
+## 9. System events
 
 **System events** is the module's audit log: who started or stopped a flow, changed a configuration, created a
 trigger, and so on.
@@ -212,7 +314,7 @@ newest first, a page at a time.
 
 System events expire and are removed by the module's scheduled housekeeping.
 
-## 8. Scheduler
+## 10. Scheduler
 
 **Scheduler** shows the module's scheduler: whether it is running, in standby or shut down, and its triggers with
 their schedule, next run and previous run. Scheduled consumers, harvesting and housekeeping all run from this
@@ -223,17 +325,17 @@ scheduler.
 Write-level users can **put the scheduler in standby**, after confirming, and **resume** it. Standby stops every
 trigger in this module's scheduler, including scheduled flows, harvesting and housekeeping, until it is resumed.
 
-## 9. REST API
+## 11. REST API
 
 **REST API**, the last item in the navigation, opens the module's Swagger UI page in a new tab. It lists every REST
 endpoint with its parameters and responses. It is shown unless the module turns Swagger UI off (see
-[Settings](#10-settings)).
+[Settings](#12-settings)).
 
 Swagger UI's requests use your console session, so endpoints that only read work there. Swagger UI does not send the
 console's CSRF token, so requests that change something are refused. Use a REST client with HTTP Basic for those,
 as described in the [REST API readme](../../rest/rest-module/readme.md).
 
-## 10. Settings
+## 12. Settings
 
 Module properties that change the console:
 
@@ -247,7 +349,7 @@ Module properties that change the console:
 | `springdoc.swagger-ui.enabled=false` | Turns Swagger UI off, and the **REST API** link with it. |
 | `ikasan.additional.unsecured.endpoint` | Extra addresses that need no login, for a module's own pages. |
 
-## 11. Not in the console
+## 13. Not in the console
 
 These were in the JSP console and are not in this one:
 
