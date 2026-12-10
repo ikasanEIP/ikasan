@@ -41,6 +41,7 @@
 package org.ikasan.rest.module;
 
 import org.ikasan.rest.module.dto.ErrorDto;
+import org.ikasan.rest.module.dto.ErrorSummaryDto;
 import org.ikasan.rest.module.util.DateTimeConverter;
 import org.ikasan.spec.error.reporting.ErrorOccurrence;
 import org.ikasan.spec.error.reporting.ErrorReportingService;
@@ -59,6 +60,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.text.ParseException;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Module application implementing the REST contract
@@ -129,6 +133,42 @@ public class ErrorApplication
                 HttpStatus.BAD_REQUEST);
         }
 
+    }
+
+    /** The most errors {@link #getErrors(List)} returns at once: the largest page the console shows. */
+    static final int MAX_URIS = 100;
+
+    /**
+     * Returns the errors with the given uris, for example those of a page of exclusions, in one request. Each error
+     * is summarised, without its stack trace or event. Uris with no error in this module are left out, so the caller
+     * can tell which errors the module no longer holds.
+     *
+     * @param uris the errors' uris, at most {@value #MAX_URIS}
+     * @return the errors found, in the order of the uris, or HTTP 400 when more than {@value #MAX_URIS} uris are given
+     */
+    @RequestMapping(method = RequestMethod.GET,
+        value = "/uris")
+    @IkasanRead
+    public ResponseEntity getErrors(@RequestParam(value = "uri", required = false) List<String> uris)
+    {
+        if (uris == null || uris.isEmpty())
+        {
+            return new ResponseEntity(List.of(), HttpStatus.OK);
+        }
+        if (uris.size() > MAX_URIS)
+        {
+            return new ResponseEntity(new ErrorDto("At most " + MAX_URIS + " uris can be given at once."),
+                HttpStatus.BAD_REQUEST);
+        }
+        String moduleName = moduleService.getModules().get(0).getName();
+        Map<String, ErrorOccurrence> errors = errorReportingService.find(uris);
+        List<ErrorSummaryDto> found = uris.stream().distinct()
+            .map(errors::get)
+            .filter(Objects::nonNull)
+            .filter(error -> moduleName.equals(error.getModuleName()))
+            .map(ErrorSummaryDto::from)
+            .toList();
+        return new ResponseEntity(found, HttpStatus.OK);
     }
 
     /**

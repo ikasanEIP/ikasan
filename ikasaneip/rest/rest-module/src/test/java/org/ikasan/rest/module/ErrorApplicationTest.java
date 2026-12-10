@@ -238,4 +238,77 @@ public class ErrorApplicationTest
         AuthorisationAssertions.assertAccessDenied(mockMvc, MockMvcRequestBuilders.get("/rest/error/1001"));
         Mockito.verifyNoInteractions(errorReportingService);
     }
+    // ---- several errors by uri ----
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void read_console_user_gets_the_errors_found_in_the_order_asked_without_events() throws Exception
+    {
+        Mockito.when(errorReportingService.find(List.of("1002", "1001", "1003")))
+            .thenReturn(java.util.Map.of("1001", error("testModule", "1001", false),
+                "1002", error("testModule", "1002", true)));
+
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/error/uris")
+            .param("uri", "1002", "1001", "1003").accept(MediaType.APPLICATION_JSON_VALUE)).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        JSONAssert.assertEquals("""
+            [{"uri":"1002","moduleName":"testModule","flowName":"testFlow","flowElementName":"testComponent",
+              "errorMessage":"failed","exceptionClass":"java.lang.RuntimeException","action":"ExcludeEvent"},
+             {"uri":"1001"}]""",
+            result.getResponse().getContentAsString(), JSONCompareMode.STRICT_ORDER);
+        String body = result.getResponse().getContentAsString();
+        assertTrue(body, body.indexOf("payload") < 0);
+        assertTrue(body, body.indexOf("errorDetail") < 0);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void errors_of_another_module_are_left_out() throws Exception
+    {
+        Mockito.when(errorReportingService.find(List.of("1001", "1002")))
+            .thenReturn(java.util.Map.of("1001", error("otherModule", "1001", false),
+                "1002", error("testModule", "1002", false)));
+
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/error/uris")
+            .param("uri", "1001", "1002")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        JSONAssert.assertEquals("[{\"uri\":\"1002\"}]", result.getResponse().getContentAsString(),
+            JSONCompareMode.LENIENT);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void no_uris_gives_no_errors_without_a_lookup() throws Exception
+    {
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/error/uris")).andReturn();
+
+        assertEquals(200, result.getResponse().getStatus());
+        assertEquals("[]", result.getResponse().getContentAsString());
+        Mockito.verifyNoInteractions(errorReportingService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "ReadBlueConsole")
+    public void more_than_a_page_of_uris_is_a_bad_request() throws Exception
+    {
+        String[] uris = java.util.stream.IntStream.rangeClosed(1, 101).mapToObj(String::valueOf).toArray(String[]::new);
+
+        MvcResult result = mockMvc.perform(MockMvcRequestBuilders.get("/rest/error/uris").param("uri", uris)).andReturn();
+
+        assertEquals(400, result.getResponse().getStatus());
+        assertEquals("{\"errorMessage\":\"At most 100 uris can be given at once.\"}",
+            result.getResponse().getContentAsString());
+        Mockito.verifyNoInteractions(errorReportingService);
+    }
+
+    @Test
+    @WithMockUser(authorities = "UnknownAuthority")
+    public void user_without_console_authority_cannot_get_errors_by_uri() throws Exception
+    {
+        AuthorisationAssertions.assertAccessDenied(mockMvc,
+            MockMvcRequestBuilders.get("/rest/error/uris").param("uri", "1001"));
+        Mockito.verifyNoInteractions(errorReportingService);
+    }
 }

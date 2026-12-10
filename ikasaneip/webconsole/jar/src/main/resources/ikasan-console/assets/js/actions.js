@@ -3,7 +3,8 @@
  * is reloaded, so that everything on it is read again from the module. A short message ("Saved.") is kept in the
  * browser's session storage over the reload and shown at the top of the reloaded page, and the section the user was
  * working in is opened and scrolled to again. When the change is refused, the page is not reloaded: what the user
- * entered stays, and the error is shown.
+ * entered stays, and the error is shown. A change that removes what the page shows, such as resubmitting an exclusion,
+ * opens another page instead of reloading this one.
  */
 import { showError, clearError } from './api.js';
 
@@ -11,6 +12,13 @@ const FLASH_KEY = 'ikasan-console-flash';
 
 function here() {
     return window.location.pathname + window.location.search;
+}
+
+/** Opens href (relative to this page) and shows message on it. */
+export function navigateWithMessage(href, message) {
+    const target = new URL(href, window.location.href);
+    window.sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, page: target.pathname + target.search }));
+    window.location.assign(target.href);
 }
 
 /** Reloads the page and shows message on it; section is the aria-label of the section to open and show. */
@@ -68,8 +76,10 @@ function hideKeptMessage() {
  * @param operation an async function that sends the change
  * @param successMessage shown at the top of the reloaded page
  * @param section the aria-label of the section to open and show after the reload
+ * @param goTo when given, the page (relative to this one) to open instead of reloading, for example because the change
+ *             removed what this page shows
  */
-export async function act(operation, { successMessage, section } = {}) {
+export async function act(operation, { successMessage, section, goTo } = {}) {
     const root = document.getElementById('page-body');
     const buttons = [...root.querySelectorAll('button:not([disabled])')];
     root.dataset.loaded = 'false';
@@ -86,6 +96,10 @@ export async function act(operation, { successMessage, section } = {}) {
         root.setAttribute('aria-busy', 'false');
         return false;
     }
-    reloadWithMessage(successMessage, section);
+    if (goTo) {
+        navigateWithMessage(goTo, successMessage);
+    } else {
+        reloadWithMessage(successMessage, section);
+    }
     return true;
 }

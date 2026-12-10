@@ -129,7 +129,9 @@ public class HibernateErrorReportingServiceDao
 
         Query query = this.entityManager.createQuery(criteriaQuery);
 
-        return query.getResultStream();
+        // read as a list: outside a transaction the shared entity manager closes the connection before a result
+        // stream would be read, as when the REST API finds errors by uri
+        return ((List<ErrorOccurrence>) query.getResultList()).stream();
     }
 	/* (non-Javadoc)
      * @see org.ikasan.spec.error.reporting.ErrorReportingServiceDao#find(java.lang.String, java.lang.String, java.lang.String)

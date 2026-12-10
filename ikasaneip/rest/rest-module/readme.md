@@ -12,7 +12,7 @@ Each endpoint requires one of three levels. `ALL` and `WebServiceAdmin`, the aut
 
 | Level | Authorities | Endpoints |
 |---|---|---|
-| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors and exclusions (including a single error or exclusion, and the actions taken on exclusions), filters, file filters, module version and the current user |
+| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors and exclusions (including a single error or exclusion, errors by uri, and the actions taken on exclusions), filters, file filters, module version and the current user |
 | write (`@IkasanWrite`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow state and startup mode changes, configuration update and delete, wiretap trigger create and delete, scheduler standby and resume, replay, resubmission |
 | admin (`@IkasanAdmin`) | `ALL`, `WebServiceAdmin` | everything else: in-doubt transactions, log files, filter and file filter changes, persistence, error and exclusion housekeeping, module activation, context listeners |
 
@@ -529,6 +529,21 @@ already actioned (those with a `userAction`) are left out of the search, but "GE
 
 </p>
 </details>
+
+### GET Errors by uri
+
+| Parameter                            | Value                                                                                 |
+|--------------------------------------|---------------------------------------------------------------------------------------|
+| Request Method                       | GET                                                                                   |
+| Service Context                      | {module-root-context}/rest/error/uris?uri={uri}&uri={uri}                             |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                 |
+| Query Parameters                     | uri, repeated, at most 100                                                            |
+| Returns                              | HTTP 200 status with a JSON list of errors, or 400 when more than 100 uris are given  |
+
+Fetches the errors of a page of exclusions in one request: an exclusion's `errorUri` is its error's `uri`. Each error
+is summarised, without its stack trace or event: `uri`, `moduleName`, `flowName`, `flowElementName` (the component),
+`errorMessage`, `exceptionClass`, `action` and `timestamp`. The list follows the order of the uris. Uris with no error
+in this module are left out, so the caller can tell which errors the module no longer holds.
 
 ## Exclusion Service
 REST endpoints which search the events excluded by this module and return one exclusion. Exclusions are resubmitted

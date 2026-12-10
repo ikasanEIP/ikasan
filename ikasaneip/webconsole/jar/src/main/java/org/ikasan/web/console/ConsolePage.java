@@ -58,6 +58,7 @@ public record ConsolePage(String id, String title, String level)
         new ConsolePage("modules", "Modules", "read"),
         new ConsolePage("wiretap", "Wiretap events", "read"),
         new ConsolePage("errors", "Errors", "read"),
+        new ConsolePage("exclusions", "Exclusions", "read"),
         new ConsolePage("system-events", "System events", "read"),
         new ConsolePage("scheduler", "Scheduler", "read"));
 
@@ -66,7 +67,7 @@ public record ConsolePage(String id, String title, String level)
      * module's root, such as the module's own static files or the old {@code .htm} pages. {@code ConsoleControllerTest}
      * checks it matches {@link #PAGES}.
      */
-    public static final String PATHS = "/{pageId:modules|wiretap|errors|system-events|scheduler}";
+    public static final String PATHS = "/{pageId:modules|wiretap|errors|exclusions|system-events|scheduler}";
 
     /** The page the console opens on, after login and at the module's root. */
     public static final ConsolePage HOME = PAGES.get(0);

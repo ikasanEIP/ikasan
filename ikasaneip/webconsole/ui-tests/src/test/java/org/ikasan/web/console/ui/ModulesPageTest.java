@@ -624,7 +624,7 @@ public class ModulesPageTest
         waitUntilLoaded(page);
         assertThat(page.locator(".console-nav")).isHidden();
         button(page, "Toggle navigation").click();
-        for (String link : List.of("Modules", "Wiretap events", "Errors", "System events", "Scheduler"))
+        for (String link : List.of("Modules", "Wiretap events", "Errors", "Exclusions", "System events", "Scheduler"))
         {
             assertThat(page.locator(".console-nav").getByRole(AriaRole.LINK,
                 new Locator.GetByRoleOptions().setName(link))).isInViewport();
