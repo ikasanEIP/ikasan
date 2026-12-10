@@ -41,6 +41,7 @@
 package org.ikasan.hospital.dao;
 
 import org.ikasan.spec.hospital.model.ExclusionEventAction;
+import org.ikasan.spec.search.PagedSearchResult;
 
 import java.util.Date;
 import java.util.List;
@@ -97,6 +98,14 @@ public interface HospitalDao
      * @return
      */
     public Long getNumberOfModuleActionedExclusions(String moduleName, Date startDate, Date endDate);
+
+    /**
+     * Returns one page of actions and the number of actions that match.
+     *
+     * @see org.ikasan.spec.hospital.service.ExclusionEventActionSearchService#find
+     */
+    public PagedSearchResult<ExclusionEventAction> find(int pageNo, int pageSize, String orderBy, boolean orderAscending,
+        String moduleName, String flowName, String action, String actionedBy, Date fromDate, Date untilDate);
 
 	/**
 	 * Perform the housekeeping.

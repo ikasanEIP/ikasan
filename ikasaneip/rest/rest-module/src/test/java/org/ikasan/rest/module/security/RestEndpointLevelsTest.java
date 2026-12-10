@@ -78,6 +78,8 @@ public class RestEndpointLevelsTest
         "GET /rest/error/",
         "GET /rest/error/{uri}",
         "GET /rest/exclusion/",
+        "GET /rest/exclusion/action/",
+        "GET /rest/exclusion/action/{errorUri}",
         "GET /rest/exclusion/{errorUri}",
         "GET /rest/filefilter/",
         "GET /rest/filefilter/search",

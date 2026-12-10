@@ -105,6 +105,11 @@ public class IkasanRestAutoConfiguration implements WebMvcConfigurer
     }
 
     @Bean
+    public ExclusionActionApplication exclusionActionApplication(){
+        return new ExclusionActionApplication();
+    }
+
+    @Bean
     public MetaDataApplication metaDataApplication(){
         return new MetaDataApplication();
     }

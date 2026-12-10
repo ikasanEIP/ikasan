@@ -44,6 +44,7 @@ import org.ikasan.hospital.HospitalAutoConfiguration;
 import org.ikasan.hospital.HospitalTestAutoConfiguration;
 import org.ikasan.hospital.model.ExclusionEventActionImpl;
 import org.ikasan.spec.hospital.model.ExclusionEventAction;
+import org.ikasan.spec.search.PagedSearchResult;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -51,6 +52,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+
+import java.util.Date;
+import java.util.List;
 
 /**
  * 
@@ -88,5 +92,104 @@ public class HibernateHospitalDaoTest
         ExclusionEventAction result = this.hospitalDao.getExclusionEventActionByErrorUri("errorUri");
 
         Assert.assertEquals(action,result);
+    }
+
+    // ---- paged search ----
+
+    private void action(String errorUri, String moduleName, String flowName, String action, String actionedBy, long timestamp)
+    {
+        ExclusionEventAction exclusionEventAction = new ExclusionEventActionImpl(errorUri, actionedBy, action,
+            "event".getBytes(), moduleName, flowName);
+        exclusionEventAction.setTimestamp(timestamp);
+        this.hospitalDao.saveOrUpdate(exclusionEventAction);
+    }
+
+    private void someActions()
+    {
+        action("1", "moduleA", "flowA", ExclusionEventActionImpl.RESUBMIT, "alice", 1000L);
+        action("2", "moduleA", "flowA", ExclusionEventActionImpl.IGNORED, "bob", 2000L);
+        action("3", "moduleA", "flowB", ExclusionEventActionImpl.RESUBMIT, "bob", 3000L);
+        action("4", "moduleB", "flowA", ExclusionEventActionImpl.RESUBMIT, "alice", 4000L);
+        action("5", "moduleA", "flowA", ExclusionEventActionImpl.RESUBMIT, "carol", 5000L);
+    }
+
+    private static List<String> errorUris(PagedSearchResult<ExclusionEventAction> result)
+    {
+        return result.getPagedResults().stream().map(ExclusionEventAction::getErrorUri).toList();
+    }
+
+    @Test
+    @DirtiesContext
+    public void search_without_filters_returns_every_action_newest_first()
+    {
+        someActions();
+
+        PagedSearchResult<ExclusionEventAction> result = this.hospitalDao.find(0, 20, null, false,
+            null, null, null, null, null, null);
+
+        Assert.assertEquals(List.of("5", "4", "3", "2", "1"), errorUris(result));
+        Assert.assertEquals(5, result.getResultSize());
+    }
+
+    @Test
+    @DirtiesContext
+    public void search_filters_by_module_flow_action_and_user()
+    {
+        someActions();
+
+        Assert.assertEquals(List.of("5", "3", "2", "1"), errorUris(this.hospitalDao.find(0, 20, "timestamp", false,
+            "moduleA", null, null, null, null, null)));
+        Assert.assertEquals(List.of("5", "2", "1"), errorUris(this.hospitalDao.find(0, 20, "timestamp", false,
+            "moduleA", "flowA", null, null, null, null)));
+        Assert.assertEquals(List.of("2"), errorUris(this.hospitalDao.find(0, 20, "timestamp", false,
+            "moduleA", null, ExclusionEventActionImpl.IGNORED, null, null, null)));
+        Assert.assertEquals(List.of("3", "2"), errorUris(this.hospitalDao.find(0, 20, "timestamp", false,
+            "moduleA", null, null, "bob", null, null)));
+    }
+
+    @Test
+    @DirtiesContext
+    public void search_filters_by_time_after_from_and_before_until()
+    {
+        someActions();
+
+        PagedSearchResult<ExclusionEventAction> result = this.hospitalDao.find(0, 20, "timestamp", true,
+            null, null, null, null, new Date(1000L), new Date(4000L));
+
+        Assert.assertEquals(List.of("2", "3"), errorUris(result));
+    }
+
+    @Test
+    @DirtiesContext
+    public void search_returns_one_page_and_counts_every_match()
+    {
+        someActions();
+
+        PagedSearchResult<ExclusionEventAction> result = this.hospitalDao.find(1, 2, "timestamp", false,
+            "moduleA", null, null, null, null, null);
+
+        Assert.assertEquals(List.of("2", "1"), errorUris(result));
+        Assert.assertEquals(2, result.getFirstResultIndex());
+        Assert.assertEquals(4, result.getResultSize());
+        Assert.assertTrue(result.isLastPage());
+    }
+
+    @Test
+    @DirtiesContext
+    public void search_orders_by_the_given_property()
+    {
+        someActions();
+
+        PagedSearchResult<ExclusionEventAction> result = this.hospitalDao.find(0, 20, "actionedBy", true,
+            "moduleA", null, null, null, null, null);
+
+        Assert.assertEquals(List.of("alice", "bob", "bob", "carol"),
+            result.getPagedResults().stream().map(ExclusionEventAction::getActionedBy).toList());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void search_cannot_order_by_an_unknown_property()
+    {
+        this.hospitalDao.find(0, 20, "event", false, null, null, null, null, null, null);
     }
 }

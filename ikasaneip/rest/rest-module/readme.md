@@ -12,7 +12,7 @@ Each endpoint requires one of three levels. `ALL` and `WebServiceAdmin`, the aut
 
 | Level | Authorities | Endpoints |
 |---|---|---|
-| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors and exclusions (including a single error or exclusion), filters, file filters, module version and the current user |
+| read (`@IkasanRead`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole`, `ReadBlueConsole` | the `GET` endpoints of configuration, metadata, module control, scheduler (including trigger-now), system events, wiretap (including a single event), errors and exclusions (including a single error or exclusion, and the actions taken on exclusions), filters, file filters, module version and the current user |
 | write (`@IkasanWrite`) | `ALL`, `WebServiceAdmin`, `WriteBlueConsole` | flow state and startup mode changes, configuration update and delete, wiretap trigger create and delete, scheduler standby and resume, replay, resubmission |
 | admin (`@IkasanAdmin`) | `ALL`, `WebServiceAdmin` | everything else: in-doubt transactions, log files, filter and file filter changes, persistence, error and exclusion housekeeping, module activation, context listeners |
 
@@ -533,10 +533,11 @@ or ignored with the Resubmission Service.
 | Request Method                       | GET                                                                                                 |
 | Service Context                      | {module-root-context}/rest/exclusion/                                                               |
 | Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                               |
-| Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, componentName, identifier, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
+| Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, identifier, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
 | Returns                              | HTTP 200 status with a page of exclusions, or 400 if a date does not follow the format              |
 
-Only this module's exclusions are searched. Each exclusion is returned as in "GET Exclusion" below.
+Only this module's exclusions are searched. Each exclusion is returned as in "GET Exclusion" below. Exclusions do not
+record the component that failed, so `componentName` is not a supported filter for them.
 
 ### GET Exclusion
 
@@ -572,6 +573,57 @@ the module by a harvesting job. An exclusion stays in the module until it is res
 
 </p>
 </details>
+
+## Exclusion Action Service
+REST endpoints which list what was done to this module's exclusions: which were resubmitted or ignored, by whom and when.
+Resubmitting or ignoring an exclusion removes it, and records an action under the same `errorUri`. Actions are
+housekept 30 days after they were taken.
+
+### GET Exclusion Actions
+
+| Parameter                            | Value                                                                                               |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Request Method                       | GET                                                                                                 |
+| Service Context                      | {module-root-context}/rest/exclusion/action/                                                        |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                                               |
+| Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (timestamp, flowName, errorUri, action or actionedBy; default: timestamp), orderAscending (default: false), flow, action (`re-submitted` or `ignored`), actionedBy, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
+| Returns                              | HTTP 200 status with a page of actions, without their events, or 400 for a badly formatted date or an unknown orderBy |
+
+<details>
+    <summary>Click to view the sample JSON payload provided by the service.</summary>
+<p>
+
+````json
+{
+  "pagedResults": [
+    {
+      "errorUri": "-1263782631",
+      "moduleName": "myModule",
+      "flowName": "myFlow",
+      "action": "re-submitted",
+      "actionedBy": "operator",
+      "timestamp": 1704070800000
+    }
+  ],
+  "firstResultIndex": 0,
+  "resultSize": 1,
+  "lastResultIndex": 1,
+  "lastPage": true
+}
+````
+
+</p>
+</details>
+
+### GET Exclusion Action
+
+| Parameter                            | Value                                                                       |
+|--------------------------------------|-----------------------------------------------------------------------------|
+| Request Method                       | GET                                                                         |
+| Service Context                      | {module-root-context}/rest/exclusion/action/{errorUri}                      |
+| Requires Path parameter errorUri     | The `errorUri` of the exclusion that was resubmitted or ignored             |
+| Requires 'Authorization' HTTP Header | Basic {TOKEN}, or a logged-in session                                       |
+| Returns                              | HTTP 200 status with the action and the event (`event`, base64 encoded), or 404 if no action on that exclusion is held for this module |
 
 ## Wiretap Event Service
 REST endpoint which returns one wiretap event. The paged search is `GET /rest/wiretap/`.
