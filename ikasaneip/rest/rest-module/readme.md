@@ -536,8 +536,11 @@ or ignored with the Resubmission Service.
 | Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, identifier, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
 | Returns                              | HTTP 200 status with a page of exclusions, or 400 if a date does not follow the format              |
 
-Only this module's exclusions are searched. Each exclusion is returned as in "GET Exclusion" below. Exclusions do not
-record the component that failed, so `componentName` is not a supported filter for them.
+Only this module's exclusions are searched. Each exclusion is returned as in "GET Exclusion" below. The exclusion
+record does not hold the component that failed, so `componentName` is not a supported filter for exclusions. The
+component is on the linked error: an exclusion's `errorUri` is that error's `uri`, so `GET /rest/error/{errorUri}`
+returns it as `flowElementName`. To find exclusions by component, search errors by `componentName` and follow their
+`uri`. The error may no longer be held, as errors are housekept, and can be deleted once harvested.
 
 ### GET Exclusion
 

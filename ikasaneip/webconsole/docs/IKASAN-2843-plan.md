@@ -121,8 +121,11 @@ Needed before the Exclusions page (D3).
 - Found: actions are housekept 30 days after they were taken (`HibernateHospitalDao.housekeep`), so the Actioned tab
   shows the last 30 days.
 - Found, not fixed (pre-existing): the exclusion search filters `componentName` on a `flowElementName` property that
-  `ExclusionEventImpl` does not have, so it cannot work. Exclusions do not record the component. The readme no longer
-  lists `componentName` for exclusions, and the Exclusions tab does not offer it.
+  `ExclusionEventImpl` does not have, so it cannot work. The exclusion record does not hold the component, but its
+  linked error does (`errorUri` is the error's `uri`; the component is its `flowElementName`). The readme no longer
+  lists `componentName` for exclusions and says to get the component through the linked error. Filtering exclusions
+  by component is left to the Errors page: joining exclusions to errors in the database would couple two persistence
+  units, and the error may already be housekept or deleted once harvested.
 
 ### Phase 3: Resubmission records the right user
 - The user is resolved once and used for **both** the hospital action and the system event (D2):
@@ -151,10 +154,18 @@ Needed before the Exclusions page (D3).
 ### Phase 5: Exclusions page: Exclusions and Actioned tabs, resubmit and ignore
 - `ConsolePage("exclusions", "Exclusions", "read")`, as in phase 4, `assets/js/pages/exclusions.js`. The tab is kept
   in the address bar (`?tab=actioned`) like the rest of the search.
-- **Exclusions tab.** Search: flow, identifier (event id), from, until. Results: time, flow, identifier, the error
-  message (from the linked error when it still exists), harvested.
-- One exclusion (`?exclusion=`): its fields, the linked error (or "error no longer held by the module"), harvested
-  and when.
+- **Exclusions tab.** Search: flow, identifier (event id), from, until. Results: time, flow, component and error
+  message (both from the linked error), identifier, harvested. When the linked error is no longer held, the row says
+  so instead of leaving component and message blank.
+- **Linked errors in one call per page.** A new read endpoint, `GET /rest/error/uris?uri=..&uri=..`, returns this
+  module's errors for the given uris through the existing `ErrorReportingService.find(List<String> uris)`, at most
+  one page's worth (the request is refused above 100 uris). Uris with no error are left out, so the page can tell which
+  errors are gone. Tests: found, some missing, other module's errors left out, too many uris, each level; listed in
+  `RestEndpointLevelsTest` and the readme.
+- To find exclusions by component, the user searches the Errors page by component and follows an error's link to its
+  exclusion (phase 4). The Exclusions tab has no component filter.
+- One exclusion (`?exclusion=`): its fields, the linked error with its component and message, linked to the Errors
+  page (or "error no longer held by the module"), harvested and when.
 - Write-level users see **Resubmit** and **Ignore** on an exclusion that is **not harvested**. Each asks first, in a
   `<dialog>`, saying what will happen (resubmit: the event is sent back into the flow; ignore: the event is dropped;
   both: the exclusion moves to the Actioned tab).
