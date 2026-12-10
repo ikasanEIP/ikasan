@@ -482,7 +482,8 @@ REST endpoints which search the errors reported by this module and return one er
 | Query Parameters (all optional)      | pageNumber (default: 0), pageSize (default: 20), orderBy (default: timestamp), orderAscending (default: false), flow, componentName, fromDateTime and untilDateTime (`yyyy-MM-dd'T'HH:mm:ss`) |
 | Returns                              | HTTP 200 status with a page of errors, or 400 if a date does not follow the format                  |
 
-Only this module's errors are searched. Each error is returned as in "GET Error" below.
+Only this module's errors are searched. Each error is returned as in "GET Error" below. Errors that a user has
+already actioned (those with a `userAction`) are left out of the search, but "GET Error" still returns them.
 
 ### GET Error
 

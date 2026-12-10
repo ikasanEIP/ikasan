@@ -44,6 +44,14 @@ import org.ikasan.builder.BuilderFactory;
 import org.ikasan.builder.IkasanApplication;
 import org.ikasan.builder.IkasanApplicationFactory;
 import org.ikasan.builder.ModuleBuilder;
+import org.ikasan.error.reporting.model.ErrorOccurrenceImpl;
+import org.ikasan.exclusion.model.ExclusionEventImpl;
+import org.ikasan.hospital.dao.HospitalDao;
+import org.ikasan.hospital.model.ExclusionEventActionImpl;
+import org.ikasan.spec.error.reporting.ErrorReportingService;
+import org.ikasan.spec.error.reporting.ErrorOccurrence;
+import org.ikasan.spec.error.reporting.ErrorReportingServiceDao;
+import org.ikasan.spec.exclusion.ExclusionEventDao;
 import org.ikasan.spec.component.filter.Filter;
 import org.ikasan.spec.component.routing.SingleRecipientRouter;
 import org.ikasan.spec.component.transformation.Converter;
@@ -67,6 +75,8 @@ import org.springframework.context.annotation.ImportResource;
 import org.springframework.test.util.TestSocketUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * A module the browser tests log in to: two flows, an in-memory database and a user for each console role.
@@ -163,6 +173,98 @@ public final class ConsoleTestModule
             ikasanApplication.getBean("transactionManager", PlatformTransactionManager.class);
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
             systemEventService.logSystemEvent(MODULE_NAME, subject, action, actor));
+    }
+
+    /** An error to store with {@link #reportError(TestError)}. Leave a field null for the error not to have it. */
+    public record TestError(String flowName, String componentName, String message, String eventAsString, String action,
+                        boolean harvested)
+    {
+        /** An error with a message and an event, whose action stopped the flow; not harvested. */
+        public static TestError of(String componentName, String message, String eventAsString)
+        {
+            return new TestError(FLOW_NAME, componentName, message, eventAsString, "Stop", false);
+        }
+
+        public TestError withAction(String newAction)
+        {
+            return new TestError(flowName, componentName, message, eventAsString, newAction, harvested);
+        }
+
+        public TestError asHarvested()
+        {
+            return new TestError(flowName, componentName, message, eventAsString, action, true);
+        }
+
+        public TestError inFlow(String newFlowName)
+        {
+            return new TestError(newFlowName, componentName, message, eventAsString, action, harvested);
+        }
+    }
+
+    /**
+     * Stores an error, as the flow's recovery manager does when a component fails, with an
+     * {@code IllegalStateException} carrying the message. Tests share the module, so each test should use its own
+     * component name and search by it.
+     *
+     * @return the error's uri
+     */
+    @SuppressWarnings("unchecked")
+    public String reportError(TestError error)
+    {
+        ErrorReportingServiceDao<ErrorOccurrence, String> dao =
+            ikasanApplication.getBean("errorReportingServiceDao", ErrorReportingServiceDao.class);
+        IllegalStateException exception = new IllegalStateException(error.message());
+        java.io.StringWriter stackTrace = new java.io.StringWriter();
+        exception.printStackTrace(new java.io.PrintWriter(stackTrace));
+        ErrorOccurrenceImpl occurrence = new ErrorOccurrenceImpl(MODULE_NAME, error.flowName(), error.componentName(),
+            stackTrace.toString(), error.message(), exception.getClass().getName(),
+            ErrorReportingService.DEFAULT_TIME_TO_LIVE,
+            error.eventAsString() == null ? null : error.eventAsString().getBytes(StandardCharsets.UTF_8),
+            error.eventAsString());
+        occurrence.setAction(error.action());
+        occurrence.setEventLifeIdentifier(error.componentName() + "-event");
+        if (error.harvested())
+        {
+            occurrence.setHarvested(true);
+            occurrence.setHarvestedDateTime(System.currentTimeMillis());
+        }
+        inTransaction(() -> dao.save(occurrence));
+        return occurrence.getUri();
+    }
+
+    /** Stores the exclusion of an error's event, as the flow does when the error's action is to exclude it. */
+    @SuppressWarnings("unchecked")
+    public void exclude(String errorUri, String eventId, boolean harvested)
+    {
+        ExclusionEventDao<String, ExclusionEventImpl> dao =
+            ikasanApplication.getBean("exclusionServiceExclusionEventDao", ExclusionEventDao.class);
+        ExclusionEventImpl exclusion = new ExclusionEventImpl(MODULE_NAME, FLOW_NAME, eventId,
+            eventId.getBytes(StandardCharsets.UTF_8), errorUri);
+        if (harvested)
+        {
+            exclusion.setHarvested(true);
+            exclusion.setHarvestedDateTime(System.currentTimeMillis());
+        }
+        inTransaction(() -> dao.save(exclusion));
+    }
+
+    /**
+     * Stores what a user did with an exclusion, as resubmitting or ignoring it does.
+     *
+     * @param action {@code re-submitted} or {@code ignored}, as the hospital stores them
+     */
+    public void actionExclusion(String errorUri, String actionedBy, String action)
+    {
+        HospitalDao dao = ikasanApplication.getBean("hospitalDao", HospitalDao.class);
+        inTransaction(() -> dao.saveOrUpdate(new ExclusionEventActionImpl(errorUri, actionedBy, action,
+            new byte[0], MODULE_NAME, FLOW_NAME)));
+    }
+
+    private void inTransaction(Runnable work)
+    {
+        PlatformTransactionManager transactionManager =
+            ikasanApplication.getBean("transactionManager", PlatformTransactionManager.class);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> work.run());
     }
 
     private static Module module(BuilderFactory builderFactory)

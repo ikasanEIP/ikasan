@@ -1,6 +1,6 @@
 # IKASAN-2843: Errors and exclusions in the console
 
-Status: **in progress** (phases 1 to 3 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Status: **in progress** (phases 1 to 4 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
 Decisions D1–D6 are accepted.
 
 ## Goal
@@ -162,6 +162,27 @@ Needed before the Exclusions page (D3).
 - Browser tests (`ErrorsPageTest`): search by each field, paging, detail, the link to the exclusion, no console
   errors or CSP violations, and the page per role.
 - Done when: those tests pass and the page matches the other search pages in look and behaviour.
+- Done: `ConsolePage("errors", "Errors", "read")` after Wiretap events in the navigation, `PATHS`,
+  `WebSecurityConfig.CONSOLE_PAGES`, and `assets/js/pages/errors.js`, built like the Wiretap events page. Results:
+  time (the link to the error), flow, component, error message (shortened to 120 characters, the full message in its
+  tooltip), exception (simple name, the full name in its tooltip), action, harvested.
+- One error: message, exception, flow and component (linked to the Modules page), time, expiry, action, event id,
+  related event id, user action / actioned by / when when set, harvested and when, the stack trace folded away, and
+  the event (`payload.js`), or "No event was recorded with this error."
+- Exclusion: only for an error whose action is `ExcludeEvent`. The page asks for the exclusion first
+  (`GET rest/exclusion/{uri}`): when held, it says the event waits to be resubmitted or ignored, with its event id and
+  harvested state. Otherwise it asks for the action (`GET rest/exclusion/action/{uri}`) and says who resubmitted or
+  ignored it and when, or that the module no longer holds either. It is not yet a link: the Exclusions page arrives
+  in phase 5, which turns it into one. The browser logs the `404` of a lookup that finds nothing; that is expected.
+- Found: the error search leaves out errors with a `userAction` (`HibernateErrorReportingServiceDao.getCriteria`),
+  so errors a user has actioned are not listed. "GET Error" still returns them. The readme says so.
+- Browser test module: `ConsoleTestModule.reportError`, `exclude` and `actionExclusion` store errors, exclusions and
+  exclusion actions directly through their DAOs (phase 5 reuses them). Each test reports its errors against its own
+  component name and searches by it, because the module is shared.
+- Tests: `ErrorsPageTest` 13 (search by component, flow and time, paging, search kept on return, harvested in the
+  results and the error, links to the Modules page, the three exclusion states, no event, markup shown as text,
+  shortened messages, unknown error). `ConsoleShellTest`, `ModulesPageTest`, `ConsoleControllerTest` and
+  `WebSecurityConfigTest` list the new page. All 66 browser tests pass; REST module 326, console jar 15.
 
 ### Phase 5: Exclusions page: Exclusions and Actioned tabs, resubmit and ignore
 - `ConsolePage("exclusions", "Exclusions", "read")`, as in phase 4, `assets/js/pages/exclusions.js`. The tab is kept

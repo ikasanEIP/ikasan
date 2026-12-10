@@ -63,7 +63,7 @@ public class ConsoleShellTest
 {
     /** The console's pages, then the link to the REST API's Swagger UI page. */
     private static final List<String> ALL_PAGES =
-        List.of("Modules", "Wiretap events", "System events", "Scheduler", "REST API");
+        List.of("Modules", "Wiretap events", "Errors", "System events", "Scheduler", "REST API");
 
     @Rule
     public ConsoleBrowser browser = new ConsoleBrowser();
@@ -78,7 +78,7 @@ public class ConsoleShellTest
     @Test
     public void anonymous_user_is_sent_to_the_login_page()
     {
-        for (String address : List.of("", "modules", "wiretap", "system-events", "scheduler"))
+        for (String address : List.of("", "modules", "wiretap", "errors", "system-events", "scheduler"))
         {
             Page page = browser.open(address);
             assertTrue(address + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));

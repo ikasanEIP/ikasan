@@ -464,7 +464,7 @@ public class WebSecurityConfigTest
         public String post() { return "ok"; }
 
         @GetMapping({ "/public/securityTest", "/status", "/status/other", "/", "/home.htm", "/login.jsp",
-            "/modules", "/wiretap", "/system-events", "/scheduler", "/modules/other", "/login", "/assets/js/app.js" })
+            "/modules", "/wiretap", "/errors", "/system-events", "/scheduler", "/modules/other", "/login", "/assets/js/app.js" })
         @ResponseBody
         public String get() { return "ok"; }
     }
