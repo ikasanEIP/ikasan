@@ -1,9 +1,65 @@
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
 
-> **Note:** This page covers the replacement of the web console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
+> **Note:** This page covers the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
+> console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
 > Upgrade notes for the other releases (3.3.x through 5.1.x) have not been written yet.
 > Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
+
+## Errors and exclusions in the console (IKASAN-2843)
+
+This change is on the 5.1.x line (version 5.1.1-SNAPSHOT when it was made), after IKASAN-2840 below.
+
+### Summary
+The console has two new pages, **Errors** (`/errors`) and **Exclusions** (`/exclusions`). Users can search the
+module's errors, search its exclusions, resubmit or ignore an exclusion, and see what was resubmitted or ignored, by
+whom and when. Both pages show whether an error or exclusion has been harvested to the Dashboard. See
+[Errors](ikasaneip/webconsole/docs/console-guide.md#7-errors) and
+[Exclusions](ikasaneip/webconsole/docs/console-guide.md#8-exclusions) in the console guide.
+
+No module needs a code change. The pages need the read level; resubmitting and ignoring need the write level
+(`WriteBlueConsole`, `WebServiceAdmin` or `ALL`), as through REST.
+
+The console does not resubmit or ignore an exclusion that has been harvested: it must be actioned from the Dashboard,
+which is not told about what is done in the module. The REST endpoint still accepts it, for the Dashboard.
+
+### Resubmission records the user who asked for it
+`PUT /rest/resubmission` now records one user for both the exclusion action (shown on the console's Actioned tab)
+and the system event:
+
+| Call | Before | Now |
+|---|---|---|
+| From the console (logged-in session) | action: the logged-in user; system event: `userName` from the body | both: the logged-in user. `userName` in the body is ignored. |
+| HTTP Basic, as the Dashboard calls | action: the Basic account; system event: `userName` from the body | both: `userName` from the body, or the Basic account when it is missing or blank |
+
+So when the Dashboard resubmits or ignores an exclusion for one of its users, the module's exclusion action now records
+that user instead of the Dashboard's service account. Paths, payloads and status codes are unchanged.
+
+### REST API
+Added, all at the read level:
+- `GET /rest/error/{uri}`: one error.
+- `GET /rest/error/uris?uri=…&uri=…`: the errors with the given uris, at most 100 at once, without stack traces or
+  events.
+- `GET /rest/exclusion/{errorUri}`: one exclusion.
+- `GET /rest/exclusion/action/`: a paged search of resubmitted and ignored exclusions, without their events.
+- `GET /rest/exclusion/action/{errorUri}`: one resubmitted or ignored exclusion, with its event.
+
+The single lookups answer `404` when the module holds no such item. The [REST API readme](ikasaneip/rest/rest-module/readme.md)
+describes them. The existing searches, `GET /rest/error/` and `GET /rest/exclusion/`, are unchanged; the readme now
+documents them, including the `harvested` and `harvestedDateTime` fields they already returned.
+
+The `componentName` filter of `GET /rest/exclusion/` has never worked, because an exclusion does not hold its
+component. It is unchanged, and no longer documented: find an exclusion's component through its error (`errorUri`).
+
+### Code and dependencies
+- **New spec interface:** `org.ikasan.spec.hospital.service.ExclusionEventActionSearchService`, a paged search of
+  exclusion actions, implemented by `ExclusionEventActionSearchServiceImpl` and set up by `HospitalAutoConfiguration`.
+  `ikasan-spec-hospital` now depends on `ikasan-spec-search`.
+- **`HospitalDao`** has a new method, `find(…)`, for that search. A module with its own `HospitalDao` implementation
+  must add it.
+- `ikasan-hospital` now depends on `ikasan-persistence`.
+- **Fixed:** `HibernateErrorReportingServiceDao.find(List<String> uris)` failed with "LogicalConnectionManagedImpl is
+  closed" when it was called outside a transaction. It now works there too.
 
 ## Web console replaced (IKASAN-2840)
 
