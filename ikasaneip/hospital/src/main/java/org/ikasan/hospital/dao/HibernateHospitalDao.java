@@ -48,12 +48,15 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.ikasan.hospital.model.ExclusionEventActionImpl;
+import org.ikasan.model.ArrayListPagedSearchResult;
 import org.ikasan.spec.hospital.model.ExclusionEventAction;
+import org.ikasan.spec.search.PagedSearchResult;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Hibernate implementation of <code>UserDao</code>
@@ -73,6 +76,9 @@ public class HibernateHospitalDao implements HospitalDao
 
 	public static final String EXCLUSION_EVENT_ACTIONS_DELETE_QUERY = "delete ExclusionEventActionImpl eo " +
 			" where eo.errorUri in(:" + EVENT_IDS + ")";
+
+	/** The properties a search may be ordered by. */
+	static final Set<String> ORDER_BY_PROPERTIES = Set.of("timestamp", "moduleName", "flowName", "errorUri", "action", "actionedBy");
 
 	private Integer transactionBatchSize;
 	private Integer housekeepingBatchSize;
@@ -216,6 +222,71 @@ public class HibernateHospitalDao implements HospitalDao
 			Date startDate, Date endDate)
 	{
         return actionedExclusionsRowCount(Arrays.asList(moduleName),null,startDate,endDate);
+	}
+
+	@Override
+	public PagedSearchResult<ExclusionEventAction> find(int pageNo, int pageSize, String orderBy, boolean orderAscending,
+		String moduleName, String flowName, String action, String actionedBy, Date fromDate, Date untilDate)
+	{
+		String orderProperty = orderBy == null ? "timestamp" : orderBy;
+		if (!ORDER_BY_PROPERTIES.contains(orderProperty))
+		{
+			throw new IllegalArgumentException("Actions cannot be ordered by [" + orderBy + "]; allowed values " + ORDER_BY_PROPERTIES);
+		}
+
+		CriteriaBuilder builder = this.entityManager.getCriteriaBuilder();
+
+		CriteriaQuery<ExclusionEventAction> criteriaQuery = builder.createQuery(ExclusionEventAction.class);
+		Root<ExclusionEventActionImpl> root = criteriaQuery.from(ExclusionEventActionImpl.class);
+		criteriaQuery.select(root)
+			.where(searchCriteria(builder, root, moduleName, flowName, action, actionedBy, fromDate, untilDate))
+			.orderBy(orderAscending ? builder.asc(root.get(orderProperty)) : builder.desc(root.get(orderProperty)),
+				builder.desc(root.get("id")));
+
+		Query query = this.entityManager.createQuery(criteriaQuery);
+		int firstResult = pageNo * pageSize;
+		query.setFirstResult(firstResult);
+		query.setMaxResults(pageSize);
+		List<ExclusionEventAction> results = query.getResultList();
+
+		CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
+		Root<ExclusionEventActionImpl> countRoot = countQuery.from(ExclusionEventActionImpl.class);
+		countQuery.select(builder.count(countRoot))
+			.where(searchCriteria(builder, countRoot, moduleName, flowName, action, actionedBy, fromDate, untilDate));
+		Long resultSize = this.entityManager.createQuery(countQuery).getSingleResult();
+
+		return new ArrayListPagedSearchResult<>(results, firstResult, resultSize);
+	}
+
+	private static Predicate[] searchCriteria(CriteriaBuilder builder, Root<ExclusionEventActionImpl> root,
+		String moduleName, String flowName, String action, String actionedBy, Date fromDate, Date untilDate)
+	{
+		List<Predicate> predicates = new ArrayList<>();
+		if (moduleName != null)
+		{
+			predicates.add(builder.equal(root.get("moduleName"), moduleName));
+		}
+		if (flowName != null)
+		{
+			predicates.add(builder.equal(root.get("flowName"), flowName));
+		}
+		if (action != null)
+		{
+			predicates.add(builder.equal(root.get("action"), action));
+		}
+		if (actionedBy != null)
+		{
+			predicates.add(builder.equal(root.get("actionedBy"), actionedBy));
+		}
+		if (fromDate != null)
+		{
+			predicates.add(builder.greaterThan(root.get("timestamp"), fromDate.getTime()));
+		}
+		if (untilDate != null)
+		{
+			predicates.add(builder.lessThan(root.get("timestamp"), untilDate.getTime()));
+		}
+		return predicates.toArray(new Predicate[0]);
 	}
 
 	@Override

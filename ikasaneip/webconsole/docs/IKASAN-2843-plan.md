@@ -1,6 +1,6 @@
 # IKASAN-2843: Errors and exclusions in the console
 
-Status: **in progress** (phase 1 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
+Status: **in progress** (phases 1 and 2 done). Follows [IKASAN-2840](IKASAN-2840-plan.md), which replaced the JSP console with a REST-only console.
 Decisions D1–D6 are accepted.
 
 ## Goal
@@ -103,6 +103,26 @@ Needed before the Exclusions page (D3).
 - DAO tests on H2 for the search and count; `ExclusionActionApplicationTest` (or new cases in
   `ExclusionApplicationTest`) for each endpoint and level; `RestEndpointLevelsTest`; readme.
 - Done when: those tests pass.
+- Done: a new spec interface, `ExclusionEventActionSearchService` (in `ikasan-spec-hospital`, which now depends on
+  `ikasan-spec-search`), instead of a new method on `HospitalManagementService`: adding an abstract method to an
+  existing spec interface would break other implementations of it (such as the Dashboard's), and a separate search
+  interface is how exclusions do it (`ExclusionSearchService`). `HospitalDao.find` builds the query with criteria and
+  counts the matches; it orders only by timestamp, module, flow, error uri, action or actioned by (anything else is an
+  `IllegalArgumentException`, answered `400`), newest first by default, and by id after that so pages are stable.
+  `ExclusionEventActionSearchServiceImpl` is a bean of `HospitalAutoConfiguration`; `ikasan-hospital` now depends on
+  `ikasan-persistence` for `ArrayListPagedSearchResult`.
+- Done: `ExclusionActionApplication` at `/rest/exclusion/action`: `GET /` (read) returns this module's actions as
+  `ExclusionEventActionDto` (error uri, module, flow, action, actioned by, time; no event), `GET /{errorUri}` (read)
+  returns one action with its event, or `404` when there is none for this module. The action filter takes the stored
+  values, `re-submitted` and `ignored`.
+- Tests: `HibernateHospitalDaoTest` 6 new (filters, time range, paging and count, ordering, unknown order),
+  `ExclusionActionApplicationTest` 10, `RestEndpointLevelsTest` lists both endpoints. Readme: "Exclusion Action
+  Service".
+- Found: actions are housekept 30 days after they were taken (`HibernateHospitalDao.housekeep`), so the Actioned tab
+  shows the last 30 days.
+- Found, not fixed (pre-existing): the exclusion search filters `componentName` on a `flowElementName` property that
+  `ExclusionEventImpl` does not have, so it cannot work. Exclusions do not record the component. The readme no longer
+  lists `componentName` for exclusions, and the Exclusions tab does not offer it.
 
 ### Phase 3: Resubmission records the right user
 - The user is resolved once and used for **both** the hospital action and the system event (D2):
@@ -131,7 +151,7 @@ Needed before the Exclusions page (D3).
 ### Phase 5: Exclusions page: Exclusions and Actioned tabs, resubmit and ignore
 - `ConsolePage("exclusions", "Exclusions", "read")`, as in phase 4, `assets/js/pages/exclusions.js`. The tab is kept
   in the address bar (`?tab=actioned`) like the rest of the search.
-- **Exclusions tab.** Search: flow, component, identifier, from, until. Results: time, flow, identifier, the error
+- **Exclusions tab.** Search: flow, identifier (event id), from, until. Results: time, flow, identifier, the error
   message (from the linked error when it still exists), harvested.
 - One exclusion (`?exclusion=`): its fields, the linked error (or "error no longer held by the module"), harvested
   and when.
@@ -142,7 +162,8 @@ Needed before the Exclusions page (D3).
   actioned there (D4).
 - After success the exclusion no longer exists, so instead of reloading the same page the console opens its action
   (`?action=`): resubmitted or ignored, by whom, when. A refused or failed action keeps the page and shows the error.
-- **Actioned tab.** Search: flow, action, actioned by, from, until. Results: when, flow, action, actioned by, comment.
+- **Actioned tab.** Search: flow, action, actioned by, from, until. Results: when, flow, action, actioned by. Only the
+  last 30 days are held.
   One action (`?action=`) shows its fields.
 - The browser test module gets a flow whose consumer implements `ResubmissionService`, and seeds exclusions through
   `ExclusionManagementService` with serialised events from that flow, one of them harvested, and some actions.

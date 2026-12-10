@@ -2,9 +2,11 @@ package org.ikasan.hospital;
 
 import org.ikasan.hospital.dao.HibernateHospitalDao;
 import org.ikasan.hospital.dao.HospitalDao;
+import org.ikasan.hospital.service.ExclusionEventActionSearchServiceImpl;
 import org.ikasan.hospital.service.HospitalManagementServiceImpl;
 import org.ikasan.hospital.service.HospitalServiceImpl;
 import org.ikasan.spec.exclusion.ExclusionManagementService;
+import org.ikasan.spec.hospital.service.ExclusionEventActionSearchService;
 import org.ikasan.spec.hospital.service.HospitalManagementService;
 import org.ikasan.spec.hospital.service.HospitalService;
 import org.ikasan.spec.module.ModuleContainer;
@@ -24,6 +26,11 @@ public class HospitalAutoConfiguration {
     @Bean
     public HospitalManagementService hospitalManagementService(HospitalDao hospitalDao) {
         return new HospitalManagementServiceImpl(hospitalDao);
+    }
+
+    @Bean
+    public ExclusionEventActionSearchService exclusionEventActionSearchService(HospitalDao hospitalDao) {
+        return new ExclusionEventActionSearchServiceImpl(hospitalDao);
     }
 
     @Bean
