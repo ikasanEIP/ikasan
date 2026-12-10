@@ -191,6 +191,29 @@ public class ExclusionsPageTest
         assertThat(page.getByLabel("Flow")).hasValue(ORDER_FLOW_NAME);
     }
 
+    @Test
+    public void search_by_flow_and_time()
+    {
+        excludedEvent(FLOW_NAME, "in the scheduled flow", false);
+        Page page = open(VIEWER, "?identifier=" + marker);
+        assertThat(results(page)).hasCount(1);
+
+        page.getByLabel("Flow").selectOption(ORDER_FLOW_NAME);
+        submitSearch(page);
+        assertThat(page.locator("#results tbody")).containsText("No exclusions match the search.");
+
+        page.getByLabel("Flow").selectOption(FLOW_NAME);
+        page.getByLabel("From").fill("2099-01-01T00:00:00");
+        submitSearch(page);
+        assertThat(page.locator("#results tbody")).containsText("No exclusions match the search.");
+
+        page.getByLabel("From").fill("2000-01-01T00:00:00");
+        page.getByLabel("Until").fill("2099-01-01T00:00:00");
+        submitSearch(page);
+        assertThat(results(page)).hasCount(1);
+        assertThat(page.getByLabel("Event id")).hasValue(marker);
+    }
+
     // ---- resubmit and ignore ----
 
     @Test
@@ -304,6 +327,25 @@ public class ExclusionsPageTest
     }
 
     @Test
+    public void resubmitting_without_the_csrf_token_is_refused()
+    {
+        browser.expectConsoleError(error -> error.contains("403"));
+        String payload = "no token " + marker;
+        String uri = excludedEvent(RESUBMISSION_FLOW_NAME, payload, false);
+        Page page = open(OPERATOR, "?exclusion=" + encode(uri));
+        Object status = page.evaluate("async (uri) => (await fetch('rest/resubmission', { method: 'PUT', "
+            + "credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, "
+            + "body: JSON.stringify({ moduleName: '" + MODULE_NAME + "', flowName: '" + RESUBMISSION_FLOW_NAME
+            + "', errorUri: uri, action: 'resubmit' }) })).status", uri);
+        assertEquals(403, ((Number) status).intValue());
+        assertFalse(browser.module().resubmittedEvents().contains(payload));
+
+        page.navigate(browser.module().url("exclusions?identifier=" + marker));
+        waitUntilLoaded(page);
+        assertThat(results(page)).hasCount(1);
+    }
+
+    @Test
     public void unknown_exclusion_says_so()
     {
         browser.expectConsoleError(error -> error.contains("404"));
@@ -357,6 +399,62 @@ public class ExclusionsPageTest
         link(page, "Actioned").first().click();
         waitUntilLoaded(page);
         assertThat(page.getByLabel("Actioned by")).hasValue(marker);
+    }
+
+    @Test
+    public void actioned_tab_searches_by_flow_and_time()
+    {
+        browser.module().actionExclusion(marker + "-1", marker, "ignored");
+        Page page = open(VIEWER, "?tab=actioned&actionedBy=" + marker);
+        assertThat(results(page)).hasCount(1);
+
+        page.getByLabel("Flow").selectOption(ORDER_FLOW_NAME);
+        submitSearch(page);
+        assertThat(page.locator("#results tbody")).containsText("No actioned exclusions match the search.");
+
+        page.getByLabel("Flow").selectOption(FLOW_NAME);
+        page.getByLabel("From").fill("2099-01-01T00:00:00");
+        submitSearch(page);
+        assertThat(page.locator("#results tbody")).containsText("No actioned exclusions match the search.");
+
+        page.getByLabel("From").fill("2000-01-01T00:00:00");
+        page.getByLabel("Until").fill("2099-01-01T00:00:00");
+        submitSearch(page);
+        assertThat(results(page)).hasCount(1);
+        assertThat(link(page, "Actioned")).hasAttribute("aria-current", "page");
+    }
+
+    @Test
+    public void actioned_results_are_shown_a_page_at_a_time()
+    {
+        for (int i = 1; i <= 23; i++)
+        {
+            browser.module().actionExclusion(marker + "-uri-" + i, marker, "re-submitted");
+        }
+        Page page = open(VIEWER, "?tab=actioned&actionedBy=" + marker);
+        assertThat(results(page)).hasCount(20);
+        assertThat(page.locator(".pager-summary")).hasText("Showing 1 to 20 of 23");
+
+        page.locator(".pager a[rel=next]").click();
+        waitUntilLoaded(page);
+        assertThat(results(page)).hasCount(3);
+        assertTrue(page.url(), page.url().contains("tab=actioned"));
+
+        page.getByLabel("Results per page").selectOption("50");
+        submitSearch(page);
+        assertThat(results(page)).hasCount(23);
+        assertThat(page.getByLabel("Actioned by")).hasValue(marker);
+    }
+
+    @Test
+    public void unknown_action_says_so()
+    {
+        browser.expectConsoleError(error -> error.contains("404"));
+        Page page = open(VIEWER, "?tab=actioned&exclusion=987654321");
+        assertThat(page.locator("#page-body")).containsText("There is no action on exclusion 987654321 in this module.");
+        link(page, "Actioned").click();
+        waitUntilLoaded(page);
+        assertTrue(page.url(), page.url().endsWith("?tab=actioned"));
     }
 
     // ---- links from the Errors page ----

@@ -245,11 +245,12 @@ Needed before the Exclusions page (D3).
   what it receives instead of sending it through the flow, so tests can see that the event really was resubmitted.
   Exclusions are stored with the payload serialised by the flow's serialiser, as the flow stores them. The other flows
   stay stopped, as the Modules tests expect; resubmitting to a stopped flow is refused, which one test relies on.
-- Tests: `ExclusionsPageTest` 13 (a read user finds an exclusion and its error but cannot action it, error no longer
-  held, paging, resubmit and ignore with the logged-in user and the system event, cancelling the question, harvested,
-  a refused resubmission, a read user refused by the API, unknown and already actioned exclusions, the Actioned tab's
-  search and one action, the links from the Errors page). All 79 browser tests pass; REST module 331, console jar 15,
-  error reporting 22.
+- Tests: `ExclusionsPageTest` 18 (a read user finds an exclusion and its error but cannot action it, error no longer
+  held, paging, search by flow and time, resubmit and ignore with the logged-in user and the system event, cancelling
+  the question, harvested, a refused resubmission, a read user refused by the API, a resubmission without the CSRF
+  token refused, unknown and already actioned exclusions, the Actioned tab's search by action and user, by flow and
+  time, its paging, one action and an unknown action, the links from the Errors page). All 84 browser tests pass;
+  REST module 331, console jar 15, error reporting 22.
 
 ### Phase 6: Documentation
 - `console-guide.md`: Errors and Exclusions sections (including why harvested exclusions cannot be actioned), with
