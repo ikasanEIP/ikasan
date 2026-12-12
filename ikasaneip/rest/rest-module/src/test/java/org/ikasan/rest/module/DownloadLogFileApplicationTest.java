@@ -4,6 +4,7 @@ import org.hamcrest.core.IsInstanceOf;
 import org.junit.*;
 import org.junit.internal.matchers.ThrowableCauseMatcher;
 import org.junit.rules.ExpectedException;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -39,6 +41,10 @@ public class DownloadLogFileApplicationTest {
     protected WebApplicationContext webApplicationContext;
 
     private final String userDir = System.getProperty("user.dir");;
+
+    // downloads must come from under user.dir, so rolled log files are written below target
+    @Rule
+    public TemporaryFolder rolledLogs = new TemporaryFolder(new File(System.getProperty("user.dir"), "target"));
 
     @Before
     public void setUp() throws IOException {
@@ -134,6 +140,55 @@ public class DownloadLogFileApplicationTest {
 
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
+    public void downloadRolledCompressedLogFileTest() throws Exception {
+
+        byte[] content = new byte[] {0x1f, (byte) 0x8b, 0x08, 0x00, 0x01, 0x02};
+        File rolledLog = rolledLogs.newFile("application.log.2026-12-02.13.gz");
+        Files.write(rolledLog.toPath(), content);
+
+        RequestBuilder requestBuilder = MockMvcRequestBuilders.get("/rest/logs/downloadLogFile?maxFileSize=20971520&fullFilePath="+rolledLog.getAbsolutePath())
+            .accept(MediaType.APPLICATION_OCTET_STREAM_VALUE)
+            .contentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+
+        MvcResult results = mockMvc.perform(requestBuilder)
+            .andExpect(request().asyncStarted())
+            .andDo(MvcResult::getAsyncResult)
+            .andExpect(status().is(HttpStatus.OK.value()))
+            .andReturn();
+
+        Assert.assertArrayEquals(content, results.getResponse().getContentAsByteArray());
+        Assert.assertEquals(MediaType.APPLICATION_OCTET_STREAM_VALUE, results.getResponse().getContentType());
+        Assert.assertEquals("attachment;filename=application.log.2026-12-02.13.gz", results.getResponse().getHeader("Content-Disposition"));
+    }
+
+    @Test
+    public void allowedLogFileNamesTest() {
+        java.util.regex.Pattern defaultPattern =
+            java.util.regex.Pattern.compile(DownloadLogFileApplication.DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
+        for (String name : new String[] {"application.log", "h2.log", "h2-server.log", "application.log.1",
+            "application.log.2026-12-02", "application.log.2026-12-02.13", "application.log.2026-12-02.13.gz",
+            "h2.log.2026-12-02.zip", "h2-server.log.3.gz", "application.log.gz"}) {
+            Assert.assertTrue(name + " should be allowed",
+                defaultPattern.matcher(name).matches());
+        }
+        for (String name : new String[] {"some-random-file.txt", "application.log.doesNotExist.log",
+            "application.log.2026-12-02.13.gz.txt", "application.log.1.", "application.log.tar", "application.logx",
+            "xapplication.log", "other.log.2026-12-02.gz", "application.log.2026-12-02.sh", "application.log.."}) {
+            Assert.assertFalse(name + " should not be allowed",
+                defaultPattern.matcher(name).matches());
+        }
+    }
+
+    @Test
+    public void invalidAllowedLogFileNamePatternTest() {
+        DownloadLogFileApplication application = new DownloadLogFileApplication();
+        IllegalArgumentException e = Assert.assertThrows(IllegalArgumentException.class,
+            () -> application.setAllowedLogFileNamePattern("application.log("));
+        Assert.assertTrue(e.getMessage().contains(DownloadLogFileApplication.ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY));
+    }
+
+    @Test
+    @WithMockUser(authorities = "WebServiceAdmin")
     public void downloadLogFileTooBigTest() throws Exception {
 
         Path path = Path.of(System.getProperty("user.dir"), "src", "test", "resources", "data", "logs");
@@ -191,7 +246,8 @@ public class DownloadLogFileApplicationTest {
             .andReturn();
 
         Assert.assertEquals("Not able to download the file for [" + fullPathName +
-            "]. Log file name must be one of the following[application.log, h2.log, h2-server.log]",
+            "]. Log file name must be one of the following[application.log, h2.log, h2-server.log], optionally " +
+            "followed by a numeric rollover suffix and .gz or .zip, for example application.log.2026-12-02.13.gz",
             results.getResponse().getContentAsString());
         Assert.assertEquals(MediaType.APPLICATION_OCTET_STREAM_VALUE, results.getResponse().getContentType());
         Assert.assertEquals("attachment;filename=some-random-file.txt", results.getResponse().getHeader("Content-Disposition"));
@@ -225,7 +281,8 @@ public class DownloadLogFileApplicationTest {
             .andReturn();
 
         Assert.assertEquals("Not able to download the file for [" + fullPathName +
-            "]. Log file name must be one of the following[application.log, h2.log, h2-server.log]",
+            "]. Log file name must be one of the following[application.log, h2.log, h2-server.log], optionally " +
+            "followed by a numeric rollover suffix and .gz or .zip, for example application.log.2026-12-02.13.gz",
             results.getResponse().getContentAsString());
         Assert.assertEquals(MediaType.APPLICATION_OCTET_STREAM_VALUE, results.getResponse().getContentType());
         Assert.assertEquals("attachment;filename=application.log.doesNotExist.log", results.getResponse().getHeader("Content-Disposition"));
