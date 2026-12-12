@@ -3,6 +3,7 @@ package org.ikasan.rest.module;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,13 +24,33 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 @RequestMapping("/rest/logs")
 @RestController
 public class DownloadLogFileApplication {
 
     private static final Logger LOG = LoggerFactory.getLogger(DownloadLogFileApplication.class);
+
+    /** Property holding the regular expression that the name of a downloaded log file must match. */
+    public static final String ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY = "ikasan.logs.download.allowed.filename.pattern";
+
+    /**
+     * Default for {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY}: application.log, h2.log or h2-server.log,
+     * optionally followed by a numeric rollover suffix (for example .1, .2026-12-02 or .2026-12-02.13) and optionally
+     * compressed (.gz or .zip), for example application.log.2026-12-02.13.gz.
+     */
+    public static final String DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN =
+        "(application|h2|h2-server)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?";
+
+    private static final String DEFAULT_ALLOWED_LOG_FILE_NAMES_MESSAGE = "Log file name must be one of the following" +
+        "[application.log, h2.log, h2-server.log], optionally followed by a numeric rollover suffix " +
+        "and .gz or .zip, for example application.log.2026-12-02.13.gz";
+
+    private Pattern allowedLogFileName = Pattern.compile(DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
+
+    private String allowedLogFileNamesMessage = DEFAULT_ALLOWED_LOG_FILE_NAMES_MESSAGE;
 
     private final JsonMapper mapper;
 
@@ -42,6 +63,29 @@ public class DownloadLogFileApplication {
         this.mapper = JsonMapper.builder()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .build();
+    }
+
+    /**
+     * Sets the regular expression that the name (not the path) of a downloaded log file must match in full.
+     * A blank value keeps {@link #DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN}.
+     *
+     * @param allowedLogFileNamePattern the regular expression, from {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY}
+     * @throws IllegalArgumentException if the value is not a valid regular expression
+     */
+    @Value("${" + ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY + ":}")
+    public void setAllowedLogFileNamePattern(String allowedLogFileNamePattern) {
+        if (StringUtils.isBlank(allowedLogFileNamePattern)) {
+            this.allowedLogFileName = Pattern.compile(DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
+            this.allowedLogFileNamesMessage = DEFAULT_ALLOWED_LOG_FILE_NAMES_MESSAGE;
+            return;
+        }
+        try {
+            this.allowedLogFileName = Pattern.compile(allowedLogFileNamePattern);
+        } catch (PatternSyntaxException e) {
+            throw new IllegalArgumentException("Property " + ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY + " is not a valid "
+                + "regular expression [" + allowedLogFileNamePattern + "]", e);
+        }
+        this.allowedLogFileNamesMessage = "Log file name must match the pattern [" + allowedLogFileNamePattern + "]";
     }
 
     /**
@@ -110,7 +154,7 @@ public class DownloadLogFileApplication {
             Path path = Path.of(System.getProperty("user.dir"));
 
             String filename = file.getName();
-            Set<String> allowedLogFiles = Set.of("application.log", "h2.log", "h2-server.log");
+            boolean allowedLogFile = this.allowedLogFileName.matcher(filename).matches();
 
             if(!file.toPath().startsWith(path)) {
                 return ResponseEntity
@@ -125,7 +169,7 @@ public class DownloadLogFileApplication {
                     });
             }
 
-            if(allowedLogFiles.contains(filename)
+            if(allowedLogFile
                 && file.exists()
                 && file.isFile()
                 && file.length() < maxFileSizeInBytes) {
@@ -139,9 +183,8 @@ public class DownloadLogFileApplication {
                     .body(body);
             } else {
                 String errorMsg = "Not able to download the file for [" + file.getAbsolutePath() + "]. ";
-                if(!allowedLogFiles.contains(filename)) {
-                    errorMsg = errorMsg +
-                        "Log file name must be one of the following[application.log, h2.log, h2-server.log]";
+                if(!allowedLogFile) {
+                    errorMsg = errorMsg + this.allowedLogFileNamesMessage;
                 }
                 else if(!file.exists()) {
                     errorMsg = errorMsg +
