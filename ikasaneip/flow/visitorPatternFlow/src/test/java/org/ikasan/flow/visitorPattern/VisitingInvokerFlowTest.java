@@ -356,6 +356,42 @@ public class VisitingInvokerFlowTest
     }
 
     /**
+     * The state change time stays put while the state is unchanged, and moves on when the state changes.
+     */
+    @Test
+    public void test_state_change_timestamp_follows_state_changes() throws InterruptedException
+    {
+        long created = System.currentTimeMillis();
+        Flow flow = new VisitingInvokerFlow("flowName", "moduleName", flowConfiguration, exclusionFlowConfiguration,
+            recoveryManager, exclusionService, serialiserFactory
+        );
+        Mockito.when(flowConfiguration.getConsumerFlowElement()).thenReturn(consumerFlowElement);
+        Mockito.when(consumerFlowElement.getFlowComponent()).thenReturn(consumer);
+        Mockito.when(recoveryManager.isRecovering()).thenReturn(false);
+        Mockito.when(recoveryManager.isUnrecoverable()).thenReturn(false);
+        Mockito.when(consumer.isRunning()).thenReturn(false);
+
+        Assert.assertEquals(Flow.STOPPED, flow.getState());
+        Long stoppedSince = flow.getStateChangeTimestamp();
+        Assert.assertNotNull(stoppedSince);
+        Assert.assertTrue("a new flow is stopped from when it is created", stoppedSince >= created);
+
+        Thread.sleep(5);
+        Assert.assertEquals("an unchanged state keeps its time", stoppedSince, flow.getStateChangeTimestamp());
+
+        Mockito.when(consumer.isRunning()).thenReturn(true);
+        Assert.assertEquals(Flow.RUNNING, flow.getState());
+        Long runningSince = flow.getStateChangeTimestamp();
+        Assert.assertTrue("a new state gets a later time", runningSince > stoppedSince);
+
+        Thread.sleep(5);
+        Mockito.when(recoveryManager.isRecovering()).thenReturn(true);
+        Assert.assertTrue("a change no one read yet is recorded when the time is asked for",
+            flow.getStateChangeTimestamp() > runningSince);
+        Assert.assertEquals(Flow.RECOVERING, flow.getState());
+    }
+
+    /**
      * Test successful flow start from a stopped state.
      */
     @Test

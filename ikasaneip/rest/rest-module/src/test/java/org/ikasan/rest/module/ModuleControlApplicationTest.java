@@ -98,7 +98,8 @@ public class ModuleControlApplicationTest
     @WithMockUser(authorities = "WebServiceAdmin")
     public void getModuleFlowStates() throws Exception
     {
-        Flow flow = new TestFlow("test Flow", "testModule", "stopped");
+        TestFlow flow = new TestFlow("test Flow", "testModule", "stopped");
+        flow.setStateChangeTimestamp(1765540800000L);
         SimpleModule module = new SimpleModule("testModule", null, Arrays.asList(flow));
         Mockito
             .when(moduleService.getModule("testModule"))
@@ -111,7 +112,7 @@ public class ModuleControlApplicationTest
         Mockito.verifyNoMoreInteractions(moduleService);
         assertEquals(200, result.getResponse().getStatus());
         JSONAssert.assertEquals("JSON Result must equal!",
-            "{\"flows\":[{\"name\":\"test Flow\",\"state\":\"stopped\"}],\"name\":\"testModule\"}",
+            "{\"flows\":[{\"name\":\"test Flow\",\"state\":\"stopped\",\"stateChangeTimestamp\":1765540800000}],\"name\":\"testModule\"}",
             result.getResponse().getContentAsString(),
             JSONCompareMode.LENIENT);
     }
@@ -120,7 +121,8 @@ public class ModuleControlApplicationTest
     @WithMockUser(authorities = "WebServiceAdmin")
     public void getFlowState() throws Exception
     {
-        Flow flow = new TestFlow("test Flow", "testModule", "stopped");
+        TestFlow flow = new TestFlow("test Flow", "testModule", "stopped");
+        flow.setStateChangeTimestamp(1765540800000L);
         SimpleModule module = new SimpleModule("testModule", null, Arrays.asList(flow));
         Mockito
             .when(moduleService.getModule("testModule"))
@@ -133,7 +135,7 @@ public class ModuleControlApplicationTest
         Mockito.verifyNoMoreInteractions(moduleService);
         assertEquals(200, result.getResponse().getStatus());
         JSONAssert.assertEquals("JSON Result must equal!",
-            "{\"name\":\"test Flow\",\"state\":\"stopped\"}",
+            "{\"name\":\"test Flow\",\"state\":\"stopped\",\"stateChangeTimestamp\":1765540800000}",
             result.getResponse().getContentAsString(),
             JSONCompareMode.LENIENT);
     }

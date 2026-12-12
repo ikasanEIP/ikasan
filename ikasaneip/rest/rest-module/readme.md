@@ -48,11 +48,13 @@ The set of REST endpoints which allows you to:
   "flows": [
     {
       "name": "sourceFileFlow",
-      "state": "stopped"
+      "state": "stopped",
+      "stateChangeTimestamp": 1765540800000
     },
     {
       "name": "targetFileFlow",
-      "state": "stopped"
+      "state": "running",
+      "stateChangeTimestamp": 1765541100000
     }
   ]
 }
@@ -79,9 +81,14 @@ The set of REST endpoints which allows you to:
 ````json
     {
       "name": "sourceFileFlow",
-      "state": "stopped"
+      "state": "stopped",
+      "stateChangeTimestamp": 1765540800000
     }
 ````
+
+`stateChangeTimestamp` is when the flow entered its current state, in milliseconds since the epoch. The module keeps it
+in memory only, so after a restart it is no earlier than when the flow was created. It is `null` for a flow that does
+not record it.
  
 </p>
 </details>

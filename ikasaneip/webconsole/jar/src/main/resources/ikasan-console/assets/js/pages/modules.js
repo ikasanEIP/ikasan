@@ -2,7 +2,7 @@
  * The Modules page: the module and its flows, one flow and its components, or one component, chosen by the query string
  * (?flow=..., ?flow=...&element=...). Everything comes from the REST API:
  *   GET  rest/metadata/module/{module}                     flows, elements, transitions, startup types
- *   GET  rest/moduleControl/{module}                       flow states
+ *   GET  rest/moduleControl/{module}                       flow states and when each flow entered its state
  *   PUT  rest/moduleControl                                start, start paused, pause, resume, stop (write)
  *   PUT  rest/moduleControl/startupMode                    startup type and comment (write)
  *   GET/PUT  rest/moduleControl/isActivated, /activator    module activation (admin)
@@ -13,7 +13,7 @@ import { get, put, del, moduleName, showError } from '../api.js';
 import { act } from '../actions.js';
 import { consoleUser } from '../user.js';
 import { hasLevel } from '../roles.js';
-import { h, replace, simpleName, details, table, stateLabel, setLoaded, card, fold, breadcrumbs, field } from '../dom.js';
+import { h, replace, simpleName, details, table, stateLabel, setLoaded, card, fold, breadcrumbs, field, formatTime } from '../dom.js';
 import { configurationSection } from '../configuration.js';
 
 const root = document.getElementById('page-body');
@@ -148,7 +148,14 @@ async function loadModule() {
         get(`rest/moduleControl/${segment(moduleName)}`)
     ]);
     const states = new Map((control.flows || []).map((flow) => [flow.name, flow.state]));
-    return { metadata, states };
+    const changes = new Map((control.flows || []).map((flow) => [flow.name, flow.stateChangeTimestamp]));
+    return { metadata, states, changes };
+}
+
+/** When a flow entered its state, as a time element, or '' when the module does not say. */
+function stateSince(timestamp) {
+    const text = formatTime(timestamp);
+    return text ? h('time', { class: 'state-since nowrap', datetime: new Date(Number(timestamp)).toISOString() }, text) : '';
 }
 
 async function loadTriggers() {
@@ -195,15 +202,16 @@ async function activationPanel(user) {
 
 async function moduleView(user) {
     const canWrite = hasLevel(user, 'write');
-    const { metadata, states } = await loadModule();
+    const { metadata, states, changes } = await loadModule();
     const rows = metadata.flows.map((flow) => [
         h('a', { href: pageLink(flow.name) }, flow.name),
         flow.consumer ? simpleName(flow.consumer.implementingClass) : '',
         stateLabel(states.get(flow.name)),
+        stateSince(changes.get(flow.name)),
         flow.flowStartupType ? flow.flowStartupType.toLowerCase() : '',
         canWrite ? flowActions(flow.name, states.get(flow.name), canWrite, user) : null
     ].filter((cell) => cell !== null));
-    const headings = ['Flow', 'Consumer', 'State', 'Startup'].concat(canWrite ? ['Actions'] : []);
+    const headings = ['Flow', 'Consumer', 'State', 'Since', 'Startup'].concat(canWrite ? ['Actions'] : []);
     return [
         card({ label: 'Module', title: metadata.name },
             details([
@@ -252,7 +260,7 @@ function startupForm(flow, canWrite, user) {
 
 async function flowView(user) {
     const canWrite = hasLevel(user, 'write');
-    const [{ metadata, states }, triggers] = await Promise.all([loadModule(), loadTriggers()]);
+    const [{ metadata, states, changes }, triggers] = await Promise.all([loadModule(), loadTriggers()]);
     const flow = metadata.flows.find((candidate) => candidate.name === selectedFlow);
     if (!flow) {
         return [breadcrumbs(['Modules', pageLink()], [selectedFlow]),
@@ -275,6 +283,10 @@ async function flowView(user) {
         breadcrumbs(['Modules', pageLink()], [flow.name]),
         card({ label: 'Flow', title: flow.name, headerExtra: stateLabel(state) },
             flow.description ? h('p', { class: 'text-body-secondary' }, flow.description) : null,
+            changes.get(flow.name) != null
+                ? h('p', { class: 'state-change text-body-secondary' }, 'In this state since ',
+                    stateSince(changes.get(flow.name)), '.')
+                : null,
             flowActions(flow.name, state, canWrite, user)
                 || h('p', { class: 'mb-0 text-body-secondary' }, `Starts ${startupType === 'automatic'
                     ? 'automatically with the module' : startupType === 'disabled' ? 'never: it is disabled' : 'when a user starts it'}.`)),

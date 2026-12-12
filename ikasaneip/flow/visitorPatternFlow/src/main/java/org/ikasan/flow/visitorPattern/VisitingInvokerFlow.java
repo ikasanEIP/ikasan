@@ -70,6 +70,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Default implementation of a Flow
@@ -109,6 +110,16 @@ public class VisitingInvokerFlow<ID> implements Flow, EventListener<FlowEvent<?,
     
     /** has the consumer been paused */
     private boolean consumerPaused = false;
+
+    /** A state and the time the flow entered it. */
+    private record StateChange(String state, long timestamp) {}
+
+    /**
+     * The state last seen by getState() and when it was first seen. A flow starts stopped. The flow's monitor
+     * reads the state after every start, stop, pause, resume and recovery, so a change is recorded when it happens.
+     */
+    private final AtomicReference<StateChange> stateChange =
+        new AtomicReference<>(new StateChange(STOPPED, System.currentTimeMillis()));
 
     /** default managed resource recovery manager factory */
     private ManagedResourceRecoveryManagerFactory managedResourceRecoveryManagerFactory = new ManagedResourceRecoveryManagerFactory();
@@ -1012,6 +1023,13 @@ public class VisitingInvokerFlow<ID> implements Flow, EventListener<FlowEvent<?,
      */
     public String getState()
     {
+        String state = currentState();
+        recordStateChange(state);
+        return state;
+    }
+
+    private String currentState()
+    {
         if(this.recoveryManager.isRecovering())
         {
             return RECOVERING;
@@ -1030,6 +1048,30 @@ public class VisitingInvokerFlow<ID> implements Flow, EventListener<FlowEvent<?,
         }
 
         return STOPPED;
+    }
+
+    /**
+     * Remembers when the flow entered a state it was not in when getState() was last called.
+     */
+    private void recordStateChange(String state)
+    {
+        StateChange previous = this.stateChange.get();
+        while(!previous.state().equals(state))
+        {
+            if(this.stateChange.compareAndSet(previous, new StateChange(state, System.currentTimeMillis())))
+            {
+                return;
+            }
+            previous = this.stateChange.get();
+        }
+    }
+
+    @Override
+    public Long getStateChangeTimestamp()
+    {
+        // read the state first, so a change no one has looked at yet is recorded now rather than missed
+        this.getState();
+        return this.stateChange.get().timestamp();
     }
 
     /**

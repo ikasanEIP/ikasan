@@ -147,7 +147,19 @@ public class ModulesPageTest
         assertThat(flowRow(page)).containsText("ScheduledConsumer");
         assertThat(flowRow(page).locator(".state")).hasText("stopped");
         assertThat(page.locator("#flows button")).hasCount(0);
-        assertThat(page.locator("#flows th")).hasText(new String[] { "Flow", "Consumer", "State", "Startup" });
+        assertThat(page.locator("#flows th")).hasText(new String[] { "Flow", "Consumer", "State", "Since", "Startup" });
+        assertThat(flowRow(page).locator("time.state-since")).hasText(TIME);
+    }
+
+    /** A time as the console shows it, "yyyy-MM-dd HH:mm:ss". */
+    private static final Pattern TIME = Pattern.compile("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$");
+
+    @Test
+    public void flow_shows_when_it_entered_its_state()
+    {
+        Page page = openFlow(VIEWER);
+        assertThat(section(page, "Flow").locator(".state-change")).containsText("In this state since");
+        assertThat(section(page, "Flow").locator("time.state-since")).hasText(TIME);
     }
 
     @Test
@@ -158,9 +170,11 @@ public class ModulesPageTest
         try
         {
             assertThat(button(flowRow(page), "Pause")).hasCount(0);
+            String stoppedSince = flowRow(page).locator("time.state-since").getAttribute("datetime");
             button(flowRow(page), "Start").click();
             reloadedWith(page, FLOW + " started.");
             assertThat(state).hasText("running");
+            assertThat(flowRow(page).locator("time.state-since")).not().hasAttribute("datetime", stoppedSince);
             button(flowRow(page), "Pause").click();
             reloadedWith(page, FLOW + " paused.");
             assertThat(state).hasText("paused");

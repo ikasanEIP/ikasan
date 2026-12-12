@@ -210,6 +210,17 @@ public interface Flow
     String getState();
 
     /**
+     * Returns when this flow entered its current runtime state, as milliseconds since the epoch.
+     * The time is kept in memory only, so after a restart it is no earlier than when the flow was created.
+     *
+     * @return the time the state last changed, or null when the flow does not record it
+     */
+    default Long getStateChangeTimestamp()
+    {
+        return null;
+    }
+
+    /**
      * Get the serialiser factory associated with this flow.
      *
      * @return
