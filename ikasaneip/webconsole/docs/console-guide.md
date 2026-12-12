@@ -88,8 +88,9 @@ The [REST API readme](../../rest/rest-module/readme.md#authorisation-levels) lis
 - **Module:** its name, description and version. Admin-level users also see whether the module is activated, with a
   button to activate or deactivate it. Deactivating asks you to confirm first; the module's flows stop until it is
   activated again.
-- **Flows:** each flow with its consumer type, state and startup type. Write-level users get buttons for the actions
-  the flow's state allows. Select a flow's name to open its [Flow page](#4-flow-page).
+- **Flows:** each flow with its consumer type, state, when it entered that state (**Since**) and startup type.
+  Write-level users get buttons for the actions the flow's state allows. Select a flow's name to open its
+  [Flow page](#4-flow-page).
 
 | State | Meaning | Actions offered |
 |---|---|---|
@@ -104,10 +105,14 @@ The [REST API readme](../../rest/rest-module/readme.md#authorisation-levels) lis
 After every change, the page reloads and shows a short message at the top, such as "Scheduled Flow started.". The
 state shown is read again from the module. A flow's state can take a moment to change; reload the page to see it.
 
+**Since** is the time, in your browser's time zone, at which the flow entered its current state, whether a user
+changed it or the flow did so itself, for example when it starts recovering from an error. The module keeps this time
+in memory only: after the module restarts, a flow that has not changed state since shows when the module created it.
+
 ## 4. Flow page
 
-Opened from a flow's name. It shows the flow's state and actions, its startup type, its components and its own
-configuration.
+Opened from a flow's name. It shows the flow's state, when it entered that state, its actions, its startup type,
+its components and its own configuration.
 
 ![Flow page](images/console-flow.png)
 

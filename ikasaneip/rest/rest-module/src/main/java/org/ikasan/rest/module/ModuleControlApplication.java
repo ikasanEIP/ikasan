@@ -218,7 +218,7 @@ public class ModuleControlApplication
 
         Flow flow = module.getFlow(flowName);
         if (flow != null)
-            return new ResponseEntity(new FlowDto(flow.getName(), flow.getState()), HttpStatus.OK);
+            return new ResponseEntity(new FlowDto(flow.getName(), flow.getState(), flow.getStateChangeTimestamp()), HttpStatus.OK);
         else
         {
             return new ResponseEntity(new ErrorDto("Module [" + StringEscapeUtils.escapeHtml4(moduleName)
@@ -243,7 +243,7 @@ public class ModuleControlApplication
         if (module != null && module.getFlows()!=null)
         {
             List<FlowDto> flows = module.getFlows().stream()
-                .map(flow -> new FlowDto(flow.getName(), flow.getState()))
+                .map(flow -> new FlowDto(flow.getName(), flow.getState(), flow.getStateChangeTimestamp()))
                 .collect(Collectors.toList());
             return new ResponseEntity(new ModuleDto(module.getName(), flows), HttpStatus.OK);
         }

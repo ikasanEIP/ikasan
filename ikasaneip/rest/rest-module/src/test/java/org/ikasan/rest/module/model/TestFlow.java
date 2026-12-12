@@ -148,6 +148,19 @@ public class TestFlow implements Flow, ConfiguredResource
         return state;
     }
 
+    private Long stateChangeTimestamp;
+
+    public void setStateChangeTimestamp(Long stateChangeTimestamp)
+    {
+        this.stateChangeTimestamp = stateChangeTimestamp;
+    }
+
+    @Override
+    public Long getStateChangeTimestamp()
+    {
+        return stateChangeTimestamp;
+    }
+
     @Override
     public SerialiserFactory getSerialiserFactory()
     {
