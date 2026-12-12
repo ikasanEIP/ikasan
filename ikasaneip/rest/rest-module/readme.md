@@ -437,6 +437,31 @@ POST /rest/scheduler/resume
 GET /rest/scheduler/myModule/myScheduledFlow/dashboard-12345
 ```
 
+## Log File Service
+Lists and downloads the module's log files. Both endpoints need the `ALL` or `WebServiceAdmin` authority.
+
+| Endpoint | Description |
+|---|---|
+| `GET /rest/logs/listLogFiles?maxFileSize={bytes}` | Lists the files in `{user.dir}/logs` whose name contains `application.log`, `h2.log` or `h2-server.log` and that are smaller than `maxFileSize` |
+| `GET /rest/logs/downloadLogFile?fullFilePath={path}&maxFileSize={bytes}` | Downloads a file under `{user.dir}` whose name matches the allowed log file name pattern and that is smaller than `maxFileSize` |
+
+The allowed log file name pattern is a Java regular expression that the file name (not the path) must match in full.
+Set it with the property `ikasan.logs.download.allowed.filename.pattern`. The default allows `application.log`, `h2.log`
+and `h2-server.log`, optionally followed by a numeric rollover suffix and `.gz` or `.zip`, such as
+`application.log.2026-12-02.13.gz`:
+
+```
+(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?
+```
+
+In `application.properties` each backslash must be doubled, as the properties format reads a single backslash as an escape:
+
+```properties
+ikasan.logs.download.allowed.filename.pattern=(application|h2|h2-server|my-module)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?
+```
+
+An invalid regular expression stops the module from starting.
+
 ## Module Version Service
 REST endpoints which allows users to obtain the row count for database tables.
 
