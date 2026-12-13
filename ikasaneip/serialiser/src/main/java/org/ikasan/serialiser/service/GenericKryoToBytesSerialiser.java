@@ -48,6 +48,7 @@ import org.ikasan.spec.serialiser.Converter;
 import org.ikasan.spec.serialiser.Serialiser;
 
 import com.esotericsoftware.kryo.Kryo;
+import com.esotericsoftware.kryo.KryoException;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.pool.KryoPool;
@@ -111,6 +112,105 @@ public class GenericKryoToBytesSerialiser<T> implements Serialiser<T,byte[]>
         finally
         {
             pool.release(kryo);
+        }
+    }
+
+    /**
+     * Serialise the incoming object to a byte[] of at most <code>maxBytes</code>.
+     * <p>
+     * The serialised form is written into a buffer that never grows beyond <code>maxBytes</code>, so memory use is
+     * bounded by the limit and not by the size of the source. A cut-off serialised form cannot be deserialised, so
+     * when the source does not fit, nothing is returned.
+     *
+     * @param source the object to serialise
+     * @param maxBytes the largest serialised form to return, in bytes; must be greater than 0
+     * @return the serialised form, or <code>null</code> if it would be larger than <code>maxBytes</code>
+     */
+    public byte[] serialise(T source, int maxBytes)
+    {
+        if(maxBytes <= 0)
+        {
+            throw new IllegalArgumentException("maxBytes must be greater than 0, but was [" + maxBytes + "]");
+        }
+
+        Output output = new SizeLimitedOutput(Math.min(4096, maxBytes), maxBytes);
+        Kryo kryo = pool.borrow();
+
+        try
+        {
+            Converter converter = this.getConverter(source.getClass());
+            kryo.writeClassAndObject(output, converter != null ? converter.convert(source) : source);
+            return output.toBytes();
+        }
+        catch(KryoException e)
+        {
+            if(isSizeExceeded(e))
+            {
+                return null;
+            }
+            throw e;
+        }
+        finally
+        {
+            pool.release(kryo);
+        }
+    }
+
+    /**
+     * Kryo wraps exceptions thrown while writing a field, so look for the size limit anywhere in the cause chain.
+     */
+    private static boolean isSizeExceeded(Throwable throwable)
+    {
+        for(Throwable cause = throwable; cause != null; cause = cause.getCause())
+        {
+            if(cause instanceof SizeExceededException)
+            {
+                return true;
+            }
+            if(cause.getCause() == cause)
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * An Output that reports reaching its maximum capacity with its own exception, so that it can be told apart
+     * from any other serialisation failure.
+     */
+    private static class SizeLimitedOutput extends Output
+    {
+        SizeLimitedOutput(int bufferSize, int maxBufferSize)
+        {
+            super(bufferSize, maxBufferSize);
+        }
+
+        @Override
+        protected boolean require(int required) throws KryoException
+        {
+            if(required > this.maxCapacity - this.position)
+            {
+                throw new SizeExceededException();
+            }
+            return super.require(required);
+        }
+    }
+
+    /**
+     * Thrown when the serialised form would be larger than the limit.
+     */
+    private static class SizeExceededException extends KryoException
+    {
+        SizeExceededException()
+        {
+            super("Serialised form is larger than the limit");
+        }
+
+        @Override
+        public synchronized Throwable fillInStackTrace()
+        {
+            return this;
         }
     }
 

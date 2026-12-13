@@ -53,7 +53,7 @@ One entry per directory under `ikasaneip/`.
 |---|---|---|---|
 | [recovery-manager](recovery-manager) | `ikasan-recovery-manager` | Recovery manager implementation, driven by a schedule | [Readme.md](recovery-manager/Readme.md) |
 | [exclusion](exclusion) | `ikasan-exclusion-service` | Default exclusion service | none |
-| [error-reporting](error-reporting) | `ikasan-error-reporting-service` | Default error reporting service | none |
+| [error-reporting](error-reporting) | `ikasan-error-reporting-service` | Default error reporting service | [README.md](error-reporting/README.md) |
 | [hospital](hospital) | `ikasan-hospital` | Hospital service (resubmission of excluded events) | [Readme.md](hospital/Readme.md) |
 | [replay](replay) | `ikasan-replay` | Replay service | [Readme.md](replay/Readme.md) |
 | [wiretap](wiretap) | `ikasan-wiretap` | Flow wiretap | [Readme.md](wiretap/Readme.md) |

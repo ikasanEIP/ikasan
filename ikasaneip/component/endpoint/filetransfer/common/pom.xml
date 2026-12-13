@@ -57,6 +57,11 @@
     <packaging>jar</packaging>
 
     <dependencies>
+        <!-- PayloadSummary, used by the error reporting service to record a payload without its content -->
+        <dependency>
+            <groupId>org.ikasan</groupId>
+            <artifactId>ikasan-spec-event</artifactId>
+        </dependency>
         <!-- Needed for encoding/decoding -->
         <dependency>
             <groupId>commons-codec</groupId>
@@ -80,6 +85,13 @@
             <groupId>jakarta.resource</groupId>
             <artifactId>jakarta.resource-api</artifactId>
             <scope>provided</scope>
+        </dependency>
+
+        <!-- Tests -->
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

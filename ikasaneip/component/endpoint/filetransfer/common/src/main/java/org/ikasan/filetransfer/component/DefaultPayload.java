@@ -49,13 +49,14 @@ import java.util.List;
 import java.util.Map;
 
 import org.ikasan.filetransfer.Payload;
+import org.ikasan.spec.event.PayloadSummary;
 
 /**
  * Default implementation of the Payload interface. Backed by a byte[].
  * 
  * @author Ikasan Development Team
  */
-public class DefaultPayload implements Payload
+public class DefaultPayload implements Payload, PayloadSummary
 {
     /** Serialise ID */
     private static final long serialVersionUID = 1L;
@@ -162,6 +163,19 @@ public class DefaultPayload implements Payload
      */
     public long getSize(){
     	return content.length;
+    }
+
+    /**
+     * Describe this payload without its content: identifier, attributes (such as the file name) and size.
+     *
+     * @return the summary
+     */
+    @Override
+    public String getPayloadSummary()
+    {
+        return "DefaultPayload [id=" + id
+            + ", attributes=" + attributes
+            + ", size=" + (content == null ? 0 : content.length) + " bytes]";
     }
 
 

@@ -41,12 +41,16 @@
 package org.ikasan.error.reporting.service;
 
 import org.ikasan.error.reporting.model.ErrorOccurrenceImpl;
+import org.ikasan.serialiser.service.GenericKryoToBytesSerialiser;
 import org.ikasan.spec.error.reporting.ErrorOccurrence;
 import org.ikasan.spec.error.reporting.ErrorReportingService;
 import org.ikasan.spec.error.reporting.ErrorReportingServiceDao;
+import org.ikasan.spec.event.PayloadSummary;
 import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.search.PagedSearchResult;
 import org.ikasan.spec.serialiser.Serialiser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Date;
 import java.util.List;
@@ -54,11 +58,28 @@ import java.util.Map;
 
 /**
  * Default implementation of the ErrorReportingService.
+ * <p>
+ * The payload of the event in error is stored with the error twice: serialised to bytes and as text. To keep the
+ * error path from running out of memory on a large payload, both are limited to {@link #setMaxPayloadSize(int)}:
+ * <ul>
+ *     <li>a payload that implements {@link PayloadSummary}, such as a file being transferred, is stored as its
+ *     summary only, never serialised;</li>
+ *     <li>the serialised form is written into a buffer that does not grow past the limit, and is not stored if the
+ *     payload does not fit;</li>
+ *     <li>the text is built from at most the limit, and ends with a truncation marker when it was cut.</li>
+ * </ul>
+ * Recording the payload never stops the error itself from being recorded: if the payload cannot be serialised or
+ * turned into text, the error is stored without it.
  *
  * @author Ikasan Development Team
  */
 public class ErrorReportingServiceDefaultImpl<EVENT> implements ErrorReportingService<EVENT,ErrorOccurrence>
 {
+    private static final Logger logger = LoggerFactory.getLogger(ErrorReportingServiceDefaultImpl.class);
+
+    /** default largest payload stored with an error: 5 MiB */
+    public static final int DEFAULT_MAX_PAYLOAD_SIZE = 5 * 1024 * 1024;
+
     /** module name */
     String moduleName;
 
@@ -73,6 +94,12 @@ public class ErrorReportingServiceDefaultImpl<EVENT> implements ErrorReportingSe
 
     /** need a serialiser to serialise the incoming event payload of T */
     Serialiser<Object,byte[]> serialiser;
+
+    /** whether the payload of the event in error is stored with the error */
+    boolean persistPayload = true;
+
+    /** largest payload stored with an error, in bytes for the serialised form and characters for the text */
+    int maxPayloadSize = DEFAULT_MAX_PAYLOAD_SIZE;
 
     /**
      * Constructor
@@ -135,6 +162,26 @@ public class ErrorReportingServiceDefaultImpl<EVENT> implements ErrorReportingSe
         this.flowName = flowName;
     }
 
+    /**
+     * Set whether the payload of the event in error is stored with the error. When <code>false</code>, only the
+     * error details and stack trace are stored.
+     * @param persistPayload
+     */
+    public void setPersistPayload(boolean persistPayload)
+    {
+        this.persistPayload = persistPayload;
+    }
+
+    /**
+     * Set the largest payload stored with an error: in bytes for the serialised form and in characters for the
+     * text. Zero or less means no limit.
+     * @param maxPayloadSize
+     */
+    public void setMaxPayloadSize(int maxPayloadSize)
+    {
+        this.maxPayloadSize = maxPayloadSize;
+    }
+
     @Override
     public ErrorOccurrence find(String uri)
     {
@@ -190,22 +237,156 @@ public class ErrorReportingServiceDefaultImpl<EVENT> implements ErrorReportingSe
     }
 
     /**
-     * Instantiate an ErrorOccurrence
+     * Instantiate an ErrorOccurrence for an error on an event
      * @param flowElementName
+     * @param event
      * @param throwable
      * @return
      */
     private ErrorOccurrence newErrorOccurrence(String flowElementName, EVENT event, Throwable throwable)
     {
-        if(event instanceof FlowEvent flowEvent)
+        Object payload = (event instanceof FlowEvent<?,?> flowEvent) ? flowEvent.getPayload() : event;
+        byte[] payloadBytes = null;
+        String payloadText = null;
+
+        if(this.persistPayload && payload != null)
         {
-            ErrorOccurrence errorOccurrence = new ErrorOccurrenceImpl(this.moduleName, this.flowName, flowElementName, this.flattenThrowable(throwable), throwable.getMessage(), throwable.getClass().getName(), this.timeToLive, this.serialiser.serialise(flowEvent.getPayload()), flowEvent.getPayload().toString());
-            errorOccurrence.setEventLifeIdentifier((String) flowEvent.getIdentifier());
-            errorOccurrence.setEventRelatedIdentifier((String) flowEvent.getRelatedIdentifier());
-            return errorOccurrence;
+            if(payload instanceof PayloadSummary payloadSummary)
+            {
+                payloadText = this.summarise(flowElementName, payloadSummary);
+            }
+            else
+            {
+                payloadBytes = this.serialise(flowElementName, payload);
+                payloadText = this.toText(flowElementName, payload, payloadBytes != null);
+            }
         }
 
-        return new ErrorOccurrenceImpl(this.moduleName, this.flowName, flowElementName, this.flattenThrowable(throwable), throwable.getMessage(), throwable.getClass().getName(), this.timeToLive, this.serialiser.serialise(event), event.toString());
+        ErrorOccurrence errorOccurrence = new ErrorOccurrenceImpl(this.moduleName, this.flowName, flowElementName, this.flattenThrowable(throwable), throwable.getMessage(), throwable.getClass().getName(), this.timeToLive, payloadBytes, payloadText);
+        if(event instanceof FlowEvent<?,?> flowEvent)
+        {
+            errorOccurrence.setEventLifeIdentifier((String) flowEvent.getIdentifier());
+            errorOccurrence.setEventRelatedIdentifier((String) flowEvent.getRelatedIdentifier());
+        }
+        return errorOccurrence;
+    }
+
+    /**
+     * Serialise the payload, within the limit.
+     * @return the serialised payload, or <code>null</code> if it is larger than the limit or cannot be serialised
+     */
+    @SuppressWarnings("unchecked")
+    private byte[] serialise(String flowElementName, Object payload)
+    {
+        try
+        {
+            if(!this.isLimited())
+            {
+                return this.serialiser.serialise(payload);
+            }
+
+            byte[] bytes = (this.serialiser instanceof GenericKryoToBytesSerialiser<?> kryoSerialiser)
+                ? ((GenericKryoToBytesSerialiser<Object>) kryoSerialiser).serialise(payload, this.maxPayloadSize)
+                : this.limit(this.serialiser.serialise(payload));
+            if(bytes == null)
+            {
+                logger.warn("Payload of type [{}] for the error in module [{}] flow [{}] component [{}] is larger than the limit of [{}] bytes{}: its serialised form is not stored",
+                    payload.getClass().getName(), this.moduleName, this.flowName, flowElementName, this.maxPayloadSize, this.describeSize(payload));
+            }
+            return bytes;
+        }
+        catch(RuntimeException e)
+        {
+            logger.warn("Could not serialise the payload of type [" + payload.getClass().getName() + "] for the error in module ["
+                + this.moduleName + "] flow [" + this.flowName + "] component [" + flowElementName + "]: the error is stored without it", e);
+            return null;
+        }
+    }
+
+    /**
+     * Turn the payload into text of at most the limit.
+     * @param serialisedWithinLimit whether the serialised form fitted within the limit, which tells whether
+     *                              <code>toString()</code> is safe to call on a payload of unknown type
+     */
+    private String toText(String flowElementName, Object payload, boolean serialisedWithinLimit)
+    {
+        try
+        {
+            if(payload instanceof byte[] bytes)
+            {
+                int length = this.isLimited() ? Math.min(bytes.length, this.maxPayloadSize) : bytes.length;
+                return this.markIfCut(flowElementName, payload, new String(bytes, 0, length), length, bytes.length, "bytes");
+            }
+
+            if(payload instanceof CharSequence charSequence)
+            {
+                return this.limitText(flowElementName, payload, charSequence);
+            }
+
+            if(!this.isLimited() || serialisedWithinLimit)
+            {
+                return this.limitText(flowElementName, payload, payload.toString());
+            }
+
+            return "[payload of type " + payload.getClass().getName() + " not stored: larger than " + this.maxPayloadSize + " bytes]";
+        }
+        catch(RuntimeException e)
+        {
+            logger.warn("Could not turn the payload of type [" + payload.getClass().getName() + "] into text for the error in module ["
+                + this.moduleName + "] flow [" + this.flowName + "] component [" + flowElementName + "]: the error is stored without it", e);
+            return "[payload of type " + payload.getClass().getName() + " not stored: " + e.getClass().getName() + "]";
+        }
+    }
+
+    /**
+     * Get the summary of a payload that describes itself, within the limit.
+     */
+    private String summarise(String flowElementName, PayloadSummary payload)
+    {
+        try
+        {
+            String summary = payload.getPayloadSummary();
+            return summary == null ? null : this.limitText(flowElementName, payload, summary);
+        }
+        catch(RuntimeException e)
+        {
+            logger.warn("Could not get the summary of the payload of type [" + payload.getClass().getName() + "] for the error in module ["
+                + this.moduleName + "] flow [" + this.flowName + "] component [" + flowElementName + "]: the error is stored without it", e);
+            return "[payload of type " + payload.getClass().getName() + " not stored: " + e.getClass().getName() + "]";
+        }
+    }
+
+    private String limitText(String flowElementName, Object payload, CharSequence text)
+    {
+        int length = this.isLimited() ? Math.min(text.length(), this.maxPayloadSize) : text.length();
+        return this.markIfCut(flowElementName, payload, text.subSequence(0, length).toString(), length, text.length(), "characters");
+    }
+
+    private String markIfCut(String flowElementName, Object payload, String text, int stored, int original, String unit)
+    {
+        if(stored == original)
+        {
+            return text;
+        }
+
+        logger.warn("Payload of type [{}] for the error in module [{}] flow [{}] component [{}] is larger than the limit of [{}]: storing [{}] of [{}] {}",
+            payload.getClass().getName(), this.moduleName, this.flowName, flowElementName, this.maxPayloadSize, stored, original, unit);
+        return text + "...[truncated: stored " + stored + " of " + original + " " + unit + "]";
+    }
+
+    private byte[] limit(byte[] bytes)
+    {
+        return bytes == null || bytes.length > this.maxPayloadSize ? null : bytes;
+    }
+
+    private String describeSize(Object payload)
+    {
+        return payload instanceof byte[] bytes ? " (payload is [" + bytes.length + "] bytes)" : "";
+    }
+
+    private boolean isLimited()
+    {
+        return this.maxPayloadSize > 0;
     }
 
     /**
