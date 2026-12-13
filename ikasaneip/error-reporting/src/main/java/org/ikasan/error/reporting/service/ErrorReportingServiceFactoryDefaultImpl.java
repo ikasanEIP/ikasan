@@ -61,6 +61,12 @@ public class ErrorReportingServiceFactoryDefaultImpl implements ErrorReportingSe
     /** handle to the serialiser factory */
     SerialiserFactory serialiserFactory;
 
+    /** whether services store the payload of the event in error */
+    boolean persistPayload = true;
+
+    /** largest payload services store with an error; zero or less means no limit */
+    int maxPayloadSize = ErrorReportingServiceDefaultImpl.DEFAULT_MAX_PAYLOAD_SIZE;
+
     /**
      * Constructor
      */
@@ -90,10 +96,31 @@ public class ErrorReportingServiceFactoryDefaultImpl implements ErrorReportingSe
         }
     }
 
+    /**
+     * Set whether the services this factory creates store the payload of the event in error.
+     * @param persistPayload
+     */
+    public void setPersistPayload(boolean persistPayload)
+    {
+        this.persistPayload = persistPayload;
+    }
+
+    /**
+     * Set the largest payload the services this factory creates store with an error. Zero or less means no limit.
+     * @param maxPayloadSize in bytes for the serialised form and characters for the text
+     */
+    public void setMaxPayloadSize(int maxPayloadSize)
+    {
+        this.maxPayloadSize = maxPayloadSize;
+    }
+
     @Override
     public ErrorReportingService getErrorReportingService()
     {
-        return new ErrorReportingServiceDefaultImpl(serialiserFactory.getDefaultSerialiser(), errorReportingServiceDao);
+        ErrorReportingServiceDefaultImpl errorReportingService = new ErrorReportingServiceDefaultImpl(serialiserFactory.getDefaultSerialiser(), errorReportingServiceDao);
+        errorReportingService.setPersistPayload(this.persistPayload);
+        errorReportingService.setMaxPayloadSize(this.maxPayloadSize);
+        return errorReportingService;
     }
 
 }

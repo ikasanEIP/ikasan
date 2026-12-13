@@ -70,6 +70,8 @@ import javax.sql.DataSource;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.concurrent.TimeUnit;
 
@@ -77,7 +79,10 @@ import static com.github.stefanbirkner.fakesftpserver.lambda.FakeSftpServer.with
 import static org.awaitility.Awaitility.with;
 import static org.ikasan.spec.flow.Flow.RECOVERING;
 import static org.ikasan.spec.flow.Flow.RUNNING;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * This test Sftp To Log Flow.
@@ -175,5 +180,52 @@ public class JmsToSftpFlowTest
 
             assertNotNull(sftp.getFileContent("/source/generatedSftpProducertest.out", Charset.defaultCharset()));
         });
+    }
+
+    /**
+     * IKASAN-2722: when delivery of a large file fails, the error is recorded with a summary of the file (its name
+     * and size) in place of its content, so the error path does not copy the file.
+     */
+    @Test
+    public void test_failed_delivery_of_large_file_records_file_summary_not_content() throws Exception
+    {
+        int size = 8 * 1024 * 1024;
+        SftpProducerConfiguration producerConfiguration = flowTestRule
+            .getComponentConfig("Sftp Producer", SftpProducerConfiguration.class);
+        producerConfiguration.setOutputDirectory("/source");
+        producerConfiguration.setRemotePort(1); // nothing listens here, so delivery fails
+        producerConfiguration.setMaxRetryAttempts(0);
+
+        flowTestRule
+            .consumer("Sftp Jms Consumer")
+            .converter("MapMessage to SFTP Payload Converter")
+            .producer("Sftp Producer");
+        flowTestRule.startFlow();
+
+        byte[] content = new byte[size];
+        java.util.Arrays.fill(content, (byte) 'A');
+        jmsTemplate.send("sftp.private.jms.queue", session -> {
+            MapMessage mapMessage = new ActiveMQMapMessage();
+            mapMessage.setBytes("content", content);
+            mapMessage.setString("fileName", "large.out");
+            return mapMessage;
+        });
+
+        with().pollInterval(500, TimeUnit.MILLISECONDS).and().await().atMost(60, TimeUnit.SECONDS)
+            .untilAsserted(() -> assertEquals(RECOVERING, flowTestRule.getFlowState()));
+
+        try (Connection connection = ikasanxads.getConnection();
+             ResultSet errors = connection.createStatement().executeQuery(
+                 "select FlowElementName, Event, EventAsString from ErrorOccurrence"))
+        {
+            assertTrue("an error occurrence should be recorded", errors.next());
+            assertEquals("Sftp Producer", errors.getString("FlowElementName"));
+            assertNull("the file content should not be serialised", errors.getBytes("Event"));
+            String eventAsString = errors.getString("EventAsString");
+            assertTrue(eventAsString, eventAsString.startsWith("DefaultPayload ["));
+            assertTrue(eventAsString, eventAsString.contains("fileName=large.out"));
+            assertTrue(eventAsString, eventAsString.contains("size=" + size + " bytes"));
+            assertTrue(eventAsString, eventAsString.length() < 500);
+        }
     }
 }

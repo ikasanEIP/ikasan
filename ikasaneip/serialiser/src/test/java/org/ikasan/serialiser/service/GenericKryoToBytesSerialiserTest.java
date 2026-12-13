@@ -353,4 +353,78 @@ public class GenericKryoToBytesSerialiserTest
         Assert.assertTrue(restored[4].equals(array[4]));
         Assert.assertTrue(restored[5].equals(array[5]));
     }
+
+    /**
+     * Test serialise within a limit returns the same bytes as serialise when the object fits.
+     */
+    @Test
+    public void test_serialise_within_limit_when_object_fits()
+    {
+        GenericKryoToBytesSerialiser<Object> serialiser = (GenericKryoToBytesSerialiser<Object>) new SerialiserFactoryKryoImpl().getDefaultSerialiser();
+        String source = "a string that fits";
+
+        byte[] unlimited = serialiser.serialise(source);
+        byte[] limited = serialiser.serialise(source, unlimited.length);
+
+        Assert.assertArrayEquals(unlimited, limited);
+        Assert.assertEquals(source, serialiser.deserialise(limited));
+    }
+
+    /**
+     * Test serialise within a limit returns null when the object is one byte too large.
+     */
+    @Test
+    public void test_serialise_within_limit_when_object_is_too_large()
+    {
+        GenericKryoToBytesSerialiser<Object> serialiser = (GenericKryoToBytesSerialiser<Object>) new SerialiserFactoryKryoImpl().getDefaultSerialiser();
+        byte[] source = new byte[100000];
+
+        int size = serialiser.serialise(source).length;
+
+        Assert.assertNotNull(serialiser.serialise(source, size));
+        Assert.assertNull(serialiser.serialise(source, size - 1));
+        Assert.assertNull(serialiser.serialise(source, 10));
+    }
+
+    /**
+     * Test the limit applies to fields of an object, where Kryo wraps exceptions.
+     */
+    @Test
+    public void test_serialise_within_limit_for_object_with_large_field()
+    {
+        GenericKryoToBytesSerialiser<Object> serialiser = (GenericKryoToBytesSerialiser<Object>) new SerialiserFactoryKryoImpl().getDefaultSerialiser();
+        ArrayList<Object> source = new ArrayList<>();
+        source.add("small");
+        source.add(new byte[100000]);
+
+        Assert.assertNull(serialiser.serialise(source, 1000));
+        Assert.assertNotNull(serialiser.serialise(source, 200000));
+    }
+
+    /**
+     * Test converters still apply when serialising within a limit.
+     */
+    @Test
+    public void test_serialise_within_limit_applies_converters() throws JMSException
+    {
+        HashMap<Class, Converter> converters = new HashMap<>();
+        converters.put(TextMessage.class, new JmsTextMessageConverter());
+        GenericKryoToBytesSerialiser<Object> serialiser = (GenericKryoToBytesSerialiser<Object>)
+            new SerialiserFactoryKryoImpl(new HashMap<Class, Serializer>(), converters).getDefaultSerialiser();
+        TextMessage message = new org.apache.activemq.command.ActiveMQTextMessage();
+        message.setText("text");
+
+        Object restored = serialiser.deserialise(serialiser.serialise(message, 10000));
+
+        Assert.assertTrue(restored instanceof JmsTextMessageDefaultImpl);
+    }
+
+    /**
+     * Test a limit of zero or less is refused.
+     */
+    @Test(expected = IllegalArgumentException.class)
+    public void test_serialise_within_limit_refuses_zero()
+    {
+        ((GenericKryoToBytesSerialiser<Object>) new SerialiserFactoryKryoImpl().getDefaultSerialiser()).serialise("x", 0);
+    }
 }

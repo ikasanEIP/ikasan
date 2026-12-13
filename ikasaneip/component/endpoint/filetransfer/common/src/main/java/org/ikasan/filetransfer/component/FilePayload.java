@@ -1,6 +1,7 @@
 package org.ikasan.filetransfer.component;
 
 import org.ikasan.filetransfer.Payload;
+import org.ikasan.spec.event.PayloadSummary;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -13,7 +14,7 @@ import java.util.stream.Collectors;
  *
  * @author Ikasan Development Team
  */
-public class FilePayload implements Payload {
+public class FilePayload implements Payload, PayloadSummary {
 
     /** Serialise ID */
     private static final long serialVersionUID = 1L;
@@ -122,6 +123,25 @@ public class FilePayload implements Payload {
      */
     public Path getFile() {
         return file;
+    }
+
+    /**
+     * Describe this payload without reading the file: identifier, attributes (such as the file name), file and size.
+     *
+     * @return the summary
+     */
+    @Override
+    public String getPayloadSummary() {
+        String size;
+        try {
+            size = Files.size(file) + " bytes";
+        } catch (IOException | RuntimeException e) {
+            size = "unknown";
+        }
+        return "FilePayload [id=" + id
+            + ", attributes=" + attributes
+            + ", file=" + file
+            + ", size=" + size + "]";
     }
 
     @Override

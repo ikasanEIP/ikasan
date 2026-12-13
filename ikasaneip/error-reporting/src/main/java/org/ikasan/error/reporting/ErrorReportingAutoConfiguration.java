@@ -32,6 +32,14 @@ public class ErrorReportingAutoConfiguration
     @Value("${errorReportingHousekeepingJob-deleteOnceHarvested:false}")
     private boolean deleteOnceHarvested;
 
+    /** whether the payload of the event in error is stored with the error */
+    @Value("${ikasan.error-reporting.payload.persist:true}")
+    private boolean persistPayload;
+
+    /** largest payload stored with an error; zero or less means no limit. Default 5 MiB */
+    @Value("${ikasan.error-reporting.payload.max-size:5242880}")
+    private int maxPayloadSize;
+
     @Bean
     @Scope(value = ConfigurableBeanFactory.SCOPE_PROTOTYPE)
     public ErrorReportingService errorReportingService(ErrorReportingServiceFactory errorReportingServiceFactory) {
@@ -41,7 +49,11 @@ public class ErrorReportingAutoConfiguration
     @Bean
     public ErrorReportingServiceFactory errorReportingServiceFactory(SerialiserFactory serialiserFactory
         , ErrorReportingServiceDao errorReportingServiceDao) {
-        return new ErrorReportingServiceFactoryDefaultImpl(serialiserFactory, errorReportingServiceDao);
+        ErrorReportingServiceFactoryDefaultImpl errorReportingServiceFactory
+            = new ErrorReportingServiceFactoryDefaultImpl(serialiserFactory, errorReportingServiceDao);
+        errorReportingServiceFactory.setPersistPayload(this.persistPayload);
+        errorReportingServiceFactory.setMaxPayloadSize(this.maxPayloadSize);
+        return errorReportingServiceFactory;
     }
 
     @Bean(name = "errorReportingManagementService")

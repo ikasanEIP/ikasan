@@ -1,10 +1,54 @@
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
 
-> **Note:** This page covers the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
+> **Note:** This page covers the payload size limit for errors (IKASAN-2722), the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
 > console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
 > Upgrade notes for the other releases (3.3.x through 5.1.x) have not been written yet.
 > Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
+
+## Payload size limit for errors (IKASAN-2722)
+
+This change is on the 5.1.x line (version 5.1.1-SNAPSHOT when it was made).
+
+### Summary
+When a flow fails on a large payload, the error reporting service no longer stores the whole payload with the error.
+Before, it serialised the payload and also turned it into text, using about 13 times the payload's size in memory.
+A large file failing in an SFTP producer could run the module out of memory, and the original error was lost.
+
+See the [error reporting readme](ikasaneip/error-reporting/README.md) for the details.
+
+### Behaviour changes
+- **Payloads over 5 MiB are no longer stored in full.** The serialised form (`Event`) is not stored, and the text
+  (`EventAsString`) is cut to 5 MiB and ends with `...[truncated: stored N of M bytes]` (or `characters`). A payload
+  of a type other than `byte[]` or `String` that is over the limit is stored as the text
+  `[payload of type <class> not stored: larger than <limit> bytes]`.
+- **File transfer payloads are stored as a summary.** For `DefaultPayload` (SFTP and FTP) and `FilePayload`, the
+  error holds the payload id, attributes (such as `fileName`) and size, not the file content, whatever its size.
+- **`byte[]` payloads are stored as their decoded text.** Before, `EventAsString` held the array's `toString()`, such
+  as `[B@1b6d3586`.
+- **Recording the payload no longer stops the error from being recorded.** If the payload cannot be serialised or
+  turned into text, the error is stored without it and the failure is logged, and the flow's exception action
+  (retry, stop, exclude) is applied. Before, the serialisation failure escaped from the error reporting service.
+
+### Configuration
+Two new properties, both optional:
+
+| Property | Default |
+|---|---|
+| `ikasan.error-reporting.payload.persist` | `true` |
+| `ikasan.error-reporting.payload.max-size` | `5242880` (5 MiB); zero or less means no limit |
+
+To keep the old behaviour for payloads other than file transfer payloads, set
+`ikasan.error-reporting.payload.max-size=0`.
+
+### Code and dependencies
+- **New spec interface:** `org.ikasan.spec.event.PayloadSummary`, in `ikasan-spec-event`. A payload that implements
+  it is stored with an error as its summary. `ikasan-filetransfer-common` now depends on `ikasan-spec-event`.
+- **New method:** `GenericKryoToBytesSerialiser.serialise(T source, int maxBytes)` serialises within a limit and
+  returns `null` when the object does not fit.
+- `ErrorReportingServiceDefaultImpl` and `ErrorReportingServiceFactoryDefaultImpl` have new setters,
+  `setPersistPayload(boolean)` and `setMaxPayloadSize(int)`.
+- No database change.
 
 ## Errors and exclusions in the console (IKASAN-2843)
 
