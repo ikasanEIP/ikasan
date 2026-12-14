@@ -90,7 +90,10 @@ public class ScheduledExceptionGeneratingBroker implements Broker, ManagedResour
 
     @Override
     public void startManagedResource() {
-
+        if(ExceptionToggle.isThrowScheduledFlowStartException()) {
+            // simulate a critical resource failing whilst the recovery manager restarts the flow
+            throw new EndpointException("This exception is thrown to test recovery on flow start.");
+        }
     }
 
     @Override
@@ -105,7 +108,8 @@ public class ScheduledExceptionGeneratingBroker implements Broker, ManagedResour
 
     @Override
     public boolean isCriticalOnStartup() {
-        return false;
+        // only critical when simulating a start failure so other flows/tests are unaffected
+        return ExceptionToggle.isThrowScheduledFlowStartException();
     }
 
     @Override

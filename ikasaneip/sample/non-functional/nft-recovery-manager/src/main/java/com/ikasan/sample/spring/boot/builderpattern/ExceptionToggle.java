@@ -3,6 +3,7 @@ package com.ikasan.sample.spring.boot.builderpattern;
 public class ExceptionToggle {
     private static boolean throwRetryException = false;
     private static boolean throwStartRetryException = false;
+    private static boolean throwScheduledFlowStartException = false;
     private static boolean shouldThrowScheduledRecoveryException = false;
     private static boolean shouldThrowExclusionException = false;
     private static boolean shouldThrowStoppedInErrorException = false;
@@ -52,6 +53,14 @@ public class ExceptionToggle {
      *
      * @return true if the application should throw a scheduled recovery exception, false otherwise
      */
+    public static boolean isThrowScheduledFlowStartException() {
+        return throwScheduledFlowStartException;
+    }
+
+    public static void setThrowScheduledFlowStartException(boolean throwScheduledFlowStartException) {
+        ExceptionToggle.throwScheduledFlowStartException = throwScheduledFlowStartException;
+    }
+
     public static boolean isShouldThrowScheduledRecoveryException() {
         return shouldThrowScheduledRecoveryException;
     }
@@ -175,6 +184,7 @@ public class ExceptionToggle {
     public synchronized static void reset() {
         throwRetryException = false;
         throwStartRetryException = false;
+        throwScheduledFlowStartException = false;
         shouldThrowScheduledRecoveryException = false;
         shouldThrowExclusionException = false;
         shouldThrowStoppedInErrorException = false;

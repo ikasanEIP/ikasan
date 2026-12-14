@@ -191,7 +191,9 @@ public class ScheduledConsumer<T>
                 Trigger trigger = newTrigger()
                     .withIdentity(triggerKey(jobkey.getName(), jobkey.getGroup() ))
                     .startNow()
-                    .withSchedule(simpleSchedule().withMisfireHandlingInstructionNextWithRemainingCount())
+                    // FireNow: a misfired one-shot with NextWithRemainingCount is silently dropped, which would
+                    // leave the job with no triggers (no business schedule ever restored).
+                    .withSchedule(simpleSchedule().withMisfireHandlingInstructionFireNow())
                     .build();
 
                 if(getConfiguration().getPassthroughProperties() != null)
