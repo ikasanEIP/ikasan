@@ -61,6 +61,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import static org.quartz.CronScheduleBuilder.cronSchedule;
@@ -129,6 +130,18 @@ public class ScheduledRecoveryManager<ID> implements RecoveryManager<ExceptionRe
     private boolean isConsumerMultiThreaded = false;
     private boolean isEventBaseRecovery = false;
     private boolean isFlowStartBasedRecovery = false;
+
+    /**
+     * Incremented every time a new failure is handed to this recovery manager. Used to detect a failure
+     * (and hence a new or continued recovery) that occurred whilst the flow was being restarted.
+     */
+    private final AtomicLong recoveryGeneration = new AtomicLong();
+
+    /** the thread currently restarting the flow from execute(), or null */
+    private volatile Thread restartThread;
+
+    /** the recoveryGeneration observed when the current restart began */
+    private volatile long restartGeneration;
 
     /**
      * Constructor
@@ -208,6 +221,7 @@ public class ScheduledRecoveryManager<ID> implements RecoveryManager<ExceptionRe
      */
     protected void recover(ExceptionAction action, String componentName, Throwable throwable, ID id, boolean isEventBaseRecovery)
     {
+        this.recoveryGeneration.incrementAndGet();
         this.isEventBaseRecovery = isEventBaseRecovery;
         if(action instanceof StopAction)
         {
@@ -572,6 +586,16 @@ public class ScheduledRecoveryManager<ID> implements RecoveryManager<ExceptionRe
      */
     public void cancelAll()
     {
+        // A successful restart cancels the recovery that triggered it. If a new failure was handed to us whilst
+        // restarting (e.g. the consumer's immediate recovery callback failed on another thread) then that cancel
+        // is stale and would wipe out the newer recovery, leaving the flow stopped with nothing to restart it.
+        if(this.restartThread == Thread.currentThread() && this.recoveryGeneration.get() != this.restartGeneration)
+        {
+            logger.info("Not cancelling recovery for flow [" + flowName + "] module [" + moduleName
+                + "] as a new failure occurred whilst the flow was being restarted");
+            return;
+        }
+
         this.cancelRecovery(null);
     }
 
@@ -695,6 +719,8 @@ public class ScheduledRecoveryManager<ID> implements RecoveryManager<ExceptionRe
     @SuppressWarnings("unchecked")
     public void execute(JobExecutionContext context) throws JobExecutionException
     {
+        this.restartGeneration = this.recoveryGeneration.get();
+        this.restartThread = Thread.currentThread();
         try
         {
             this.flow.startFlowDueToRecoveryAttempt();
@@ -705,11 +731,17 @@ public class ScheduledRecoveryManager<ID> implements RecoveryManager<ExceptionRe
         }
         catch(Throwable throwable)
         {
+            // the restart itself failed - recovery handling below must be free to cancel/restart recovery
+            this.restartThread = null;
             // this situation only occurs on failure of a retry of a
             // critical managed resource or a consumer
             // so we should be good using the previousComponentName which
             // will be equal to the consumer name
             this.recoverOnStart(this.previousComponentName, throwable);
+        }
+        finally
+        {
+            this.restartThread = null;
         }
     }
 

@@ -11,7 +11,8 @@ public class FakeDataProvider {
     }
 
     public static String get() {
-        return DATA_PROVIDER.get(0);
+        // return null when exhausted so scheduled consumers see 'no more data' rather than an exception
+        return DATA_PROVIDER.isEmpty() ? null : DATA_PROVIDER.get(0);
     }
 
     public static String get(int i) {

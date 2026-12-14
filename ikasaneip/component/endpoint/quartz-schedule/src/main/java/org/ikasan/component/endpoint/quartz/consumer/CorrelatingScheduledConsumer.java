@@ -157,6 +157,36 @@ public class CorrelatingScheduledConsumer<T> extends ScheduledConsumer<T> implem
         }
     }
 
+    /**
+     * Restore (after recovery) must rebuild the correlated business triggers, otherwise the base implementation
+     * adds uncorrelated triggers alongside the correlated ones.
+     */
+    @Override
+    protected Set<Trigger> getBusinessTriggers(String jobName, String jobGroupName) throws ParseException
+    {
+        List<String> correlatingIdentifiers = ((CorrelatedScheduledConsumerConfiguration)getConfiguration()).getCorrelatingIdentifiers();
+        List<String> correlationIds = (correlatingIdentifiers == null || correlatingIdentifiers.isEmpty())
+            ? List.of(EMPTY_CORRELATION_ID) : correlatingIdentifiers;
+
+        Set<Trigger> businessTriggers = new HashSet<>();
+        for(String cronExpression : consumerConfiguration.getConsolidatedCronExpressions())
+        {
+            for(String correlationId : correlationIds)
+            {
+                String jobNameIteration = jobName + "_" + correlationId + "_" + cronExpression.hashCode();
+                Trigger trigger = getBusinessTrigger(newTriggerFor(jobNameIteration, jobGroupName), cronExpression);
+                trigger.getJobDataMap().put(CRON_EXPRESSION, cronExpression);
+                trigger.getJobDataMap().put(CORRELATION_ID, correlationId);
+                if(getConfiguration().getPassthroughProperties() != null)
+                {
+                    trigger.getJobDataMap().putAll(getConfiguration().getPassthroughProperties());
+                }
+                businessTriggers.add(trigger);
+            }
+        }
+        return businessTriggers;
+    }
+
     private void populateTrigger(String jobName, String jobGroupName, String rootPlanCorrelationId, String cronExpression) throws ParseException {
         String jobNameIteration = jobName + "_" + rootPlanCorrelationId + "_" + cronExpression.hashCode();
         TriggerBuilder<Trigger> triggerBuilder = newTriggerFor(jobNameIteration, jobGroupName);
