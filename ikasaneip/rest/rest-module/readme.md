@@ -525,29 +525,65 @@ The password and other details of the user are never returned.
 ````
 
 ## Log File Service
-Lists and downloads the module's log files. Both endpoints need the admin level.
+Lists and downloads the module's log files. Both endpoints need the admin level (see [Authorisation levels](#authorisation-levels)).
+
+Both endpoints use the same rule: a file is listed or downloaded only if it is a regular file under `{user.dir}/logs`,
+after symbolic links are resolved, whose name matches the allowed log file name pattern and that is smaller than the
+size limit.
 
 | Endpoint | Description |
 |---|---|
-| `GET /rest/logs/listLogFiles?maxFileSize={bytes}` | Lists the files in `{user.dir}/logs` whose name contains `application.log`, `h2.log` or `h2-server.log` and that are smaller than `maxFileSize` |
-| `GET /rest/logs/downloadLogFile?fullFilePath={path}&maxFileSize={bytes}` | Downloads a file under `{user.dir}` whose name matches the allowed log file name pattern and that is smaller than `maxFileSize` |
+| `GET /rest/logs/listLogFiles?maxFileSize={bytes}` | Returns a JSON map of file name to path for the files in `{user.dir}/logs` that can be downloaded, or 204 if there are none |
+| `GET /rest/logs/downloadLogFile?fullFilePath={path}&maxFileSize={bytes}` | Downloads the file, or returns 403 if it is outside `{user.dir}/logs` or its name is not allowed, 404 if it does not exist, and 413 if it is too large |
 
-The allowed log file name pattern is a Java regular expression that the file name (not the path) must match in full.
-Set it with the property `ikasan.logs.download.allowed.filename.pattern`. The default allows `application.log`, `h2.log`
-and `h2-server.log`, optionally followed by a numeric rollover suffix and `.gz` or `.zip`, such as
-`application.log.2026-12-02.13.gz`:
+Error responses carry a short generic message. The detail (requested path, resolved path, reason) is logged at WARN.
+Each successful download is logged at INFO with the user, the resolved path and the size.
+
+### Configuration
+
+| Property | Default | Description |
+|---|---|---|
+| `ikasan.logs.download.allowed.filename.pattern` | `(application\|h2\|h2-server)\.log` | Java regular expression that the file name (not the path) must match in full. The default allows `application.log`, `h2.log` and `h2-server.log` only. A value replaces the default; a blank value keeps it |
+| `ikasan.logs.download.max.file.size` | `104857600` (100 MB) | Largest file, in bytes, that can be listed or downloaded. The `maxFileSize` request parameter can only lower it |
+
+The pattern is not a security boundary: whatever it allows, files only ever come from `{user.dir}/logs`. Even so, keep it
+as narrow as you need. Logs can contain message payloads, so check your retention and need-to-know rules before widening
+it. A WARN is logged at startup when the default is overridden, and an invalid regular expression stops the module from
+starting.
+
+#### Allowing rolled log files
+To also allow rolled and compressed log files, set the pattern to:
 
 ```
 (application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?
 ```
 
-In `application.properties` each backslash must be doubled, as the properties format reads a single backslash as an escape:
+This allows the default names optionally followed by a numeric rollover suffix (`.1`, `.2026-12-02`, `.2026-12-02.0`)
+and `.gz` or `.zip`. It matches the rolled files of the `logback-spring.xml` that Ikasan modules ship with
+(`application.log.%d.%i.gz`, for example `application.log.2026-12-02.0.gz`). Other rolling schemes, such as
+`application.log.%d.%i.log.gz` or Log4j2's `application-2026-12-02-1.log.gz`, need their own pattern.
 
-```properties
-ikasan.logs.download.allowed.filename.pattern=(application|h2|h2-server|my-module)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?
-```
+    How to write the pattern depends on where it is set:
 
-An invalid regular expression stops the module from starting.
+- `application.properties`: double each backslash, as the properties format reads a single backslash as an escape.
+  A single `\.` would become `.`, which matches any character.
+  ```properties
+  ikasan.logs.download.allowed.filename.pattern=(application|h2|h2-server)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?
+  ```
+- `application.yml`: use single quotes, which keep backslashes as they are (in double quotes, double each backslash).
+  ```yaml
+  ikasan:
+    logs:
+      download:
+        allowed:
+          filename:
+            pattern: '(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?'
+  ```
+- Environment variable: `IKASAN_LOGS_DOWNLOAD_ALLOWED_FILENAME_PATTERN`, with the pattern as it is. Quote it in the
+  shell so that the shell does not interpret the backslashes, brackets or `|`.
+  ```bash
+  export IKASAN_LOGS_DOWNLOAD_ALLOWED_FILENAME_PATTERN='(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?'
+  ```
 
 ## Module Version Service
 REST endpoints which allows users to obtain the row count for database tables.
