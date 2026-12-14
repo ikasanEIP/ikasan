@@ -456,7 +456,7 @@ Each successful download is logged at INFO with the user, the resolved path and 
 
 | Property | Default | Description |
 |---|---|---|
-| `ikasan.logs.download.allowed.filename.pattern` | `(application\|h2\|h2-server)\.log` | Java regular expression that the file name (not the path) must match in full. The default allows `application.log`, `h2.log` and `h2-server.log` only. A value replaces the default; a blank value keeps it |
+| `ikasan.logs.download.allowed.filename.pattern` | `(application\|h2\|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz\|zip))?` | Java regular expression that the file name (not the path) must match in full. The default allows `application.log`, `h2.log` and `h2-server.log` and their rolled files (see below). A value replaces the default; a blank value keeps it |
 | `ikasan.logs.download.max.file.size` | `104857600` (100 MB) | Largest file, in bytes, that can be listed or downloaded. The `maxFileSize` request parameter can only lower it |
 
 The pattern is not a security boundary: whatever it allows, files only ever come from `{user.dir}/logs`. Even so, keep it
@@ -464,24 +464,21 @@ as narrow as you need. Logs can contain message payloads, so check your retentio
 it. A WARN is logged at startup when the default is overridden, and an invalid regular expression stops the module from
 starting.
 
-#### Allowing rolled log files
-To also allow rolled and compressed log files, set the pattern to:
+#### Rolled log files
+The default pattern allows `application.log`, `h2.log` and `h2-server.log`, each optionally followed by a numeric
+rollover suffix (`.1`, `.2026-12-02`, `.2026-12-02.0`) and `.gz` or `.zip`. It matches the rolled files of the
+`logback-spring.xml` that Ikasan modules ship with (`application.log.%d.%i.gz`, for example
+`application.log.2026-12-02.0.gz`). Other rolling schemes, such as `application.log.%d.%i.log.gz` or Log4j2's
+`application-2026-12-02-1.log.gz`, need their own pattern.
 
-```
-(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?
-```
-
-This allows the default names optionally followed by a numeric rollover suffix (`.1`, `.2026-12-02`, `.2026-12-02.0`)
-and `.gz` or `.zip`. It matches the rolled files of the `logback-spring.xml` that Ikasan modules ship with
-(`application.log.%d.%i.gz`, for example `application.log.2026-12-02.0.gz`). Other rolling schemes, such as
-`application.log.%d.%i.log.gz` or Log4j2's `application-2026-12-02-1.log.gz`, need their own pattern.
-
-How to write the pattern depends on where it is set:
+#### Setting the pattern
+How to write the pattern depends on where it is set. The examples below restrict downloads to the current log files
+only, without their rolled files:
 
 - `application.properties`: double each backslash, as the properties format reads a single backslash as an escape.
   A single `\.` would become `.`, which matches any character.
   ```properties
-  ikasan.logs.download.allowed.filename.pattern=(application|h2|h2-server)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?
+  ikasan.logs.download.allowed.filename.pattern=(application|h2|h2-server)\\.log
   ```
 - `application.yml`: use single quotes, which keep backslashes as they are (in double quotes, double each backslash).
   ```yaml
@@ -490,12 +487,12 @@ How to write the pattern depends on where it is set:
       download:
         allowed:
           filename:
-            pattern: '(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?'
+            pattern: '(application|h2|h2-server)\.log'
   ```
 - Environment variable: `IKASAN_LOGS_DOWNLOAD_ALLOWED_FILENAME_PATTERN`, with the pattern as it is. Quote it in the
   shell so that the shell does not interpret the backslashes, brackets or `|`.
   ```bash
-  export IKASAN_LOGS_DOWNLOAD_ALLOWED_FILENAME_PATTERN='(application|h2|h2-server)\.log(\.\d+([.\-_]\d+)*)?(\.(gz|zip))?'
+  export IKASAN_LOGS_DOWNLOAD_ALLOWED_FILENAME_PATTERN='(application|h2|h2-server)\.log'
   ```
 
 ## Module Version Service

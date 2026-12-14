@@ -54,14 +54,11 @@ public class DownloadLogFileApplication {
     /** Property holding the largest log file, in bytes, that may be listed or downloaded. */
     public static final String MAX_FILE_SIZE_PROPERTY = "ikasan.logs.download.max.file.size";
 
-    /** Default for {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY}: application.log, h2.log or h2-server.log only. */
-    public static final String DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN = "(application|h2|h2-server)\\.log";
-
     /**
-     * A value for {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY} that also allows rolled log files: the default
-     * names, optionally followed by a numeric rollover suffix (for example .1, .2026-12-02 or .2026-12-02.0) and
-     * optionally compressed (.gz or .zip). It matches the rolled files of the logback-spring.xml that Ikasan modules
-     * ship with (application.log.%d.%i.gz), for example application.log.2026-12-02.0.gz.
+     * Default for {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY}: application.log, h2.log or h2-server.log,
+     * optionally followed by a numeric rollover suffix (for example .1, .2026-12-02 or .2026-12-02.0) and optionally
+     * compressed (.gz or .zip). It matches the rolled files of the logback-spring.xml that Ikasan modules ship with
+     * (application.log.%d.%i.gz), for example application.log.2026-12-02.0.gz.
      */
     public static final String ROLLED_LOG_FILE_NAME_PATTERN =
         "(application|h2|h2-server)\\.log(\\.\\d+([.\\-_]\\d+)*)?(\\.(gz|zip))?";
@@ -69,13 +66,13 @@ public class DownloadLogFileApplication {
     /** Default for {@value #MAX_FILE_SIZE_PROPERTY}: 100 MB. */
     public static final long DEFAULT_MAX_FILE_SIZE = 100L * 1024 * 1024;
 
-    private Pattern allowedLogFileName = Pattern.compile(DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
+    private Pattern allowedLogFileName = Pattern.compile(ROLLED_LOG_FILE_NAME_PATTERN);
 
     private long maxFileSize = DEFAULT_MAX_FILE_SIZE;
 
     /**
      * Sets the regular expression that the name (not the path) of a listed or downloaded log file must match in full.
-     * A blank value keeps {@link #DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN}. Whatever the pattern, files are only ever
+     * A blank value keeps {@link #ROLLED_LOG_FILE_NAME_PATTERN}. Whatever the pattern, files are only ever
      * listed or downloaded from {user.dir}/logs.
      *
      * @param allowedLogFileNamePattern the regular expression, from {@value #ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY}
@@ -84,7 +81,7 @@ public class DownloadLogFileApplication {
     @Value("${" + ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY + ":}")
     public void setAllowedLogFileNamePattern(String allowedLogFileNamePattern) {
         if (StringUtils.isBlank(allowedLogFileNamePattern)) {
-            this.allowedLogFileName = Pattern.compile(DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
+            this.allowedLogFileName = Pattern.compile(ROLLED_LOG_FILE_NAME_PATTERN);
             return;
         }
         try {
@@ -93,10 +90,9 @@ public class DownloadLogFileApplication {
             throw new IllegalArgumentException("Property " + ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY + " is not a valid "
                 + "regular expression [" + allowedLogFileNamePattern + "]", e);
         }
-        if (!DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN.equals(allowedLogFileNamePattern)) {
+        if (!ROLLED_LOG_FILE_NAME_PATTERN.equals(allowedLogFileNamePattern)) {
             LOG.warn("Property {} overrides the default allowed log file name pattern [{}] with [{}]. Log files are "
-                    + "still only listed and downloaded from the logs directory.", ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY,
-                DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN, allowedLogFileNamePattern);
+                    + "still only listed and downloaded from the logs directory.", ALLOWED_LOG_FILE_NAME_PATTERN_PROPERTY, ROLLED_LOG_FILE_NAME_PATTERN, allowedLogFileNamePattern);
         }
     }
 
