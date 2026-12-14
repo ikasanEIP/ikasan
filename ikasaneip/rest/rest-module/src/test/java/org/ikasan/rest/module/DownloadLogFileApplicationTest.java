@@ -198,14 +198,12 @@ public class DownloadLogFileApplicationTest {
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
     public void test_listLogFiles_excludes_names_that_cannot_be_downloaded() throws Exception {
-        // these contain an allowed name, which was once enough to be listed, but cannot be downloaded
+        // this contains an allowed name, which was once enough to be listed, but cannot be downloaded
         write(logs.resolve("application.log.bak"), "backup");
-        write(logs.resolve("application.log.2026-12-02.0.gz"), "rolled");
 
         String response = listLogFiles(20971520, HttpStatus.OK);
 
         Assert.assertFalse(response.contains("application.log.bak"));
-        Assert.assertFalse("Rolled files are only listed once opted in", response.contains("application.log.2026-12-02.0.gz"));
     }
 
     @Test
@@ -222,8 +220,7 @@ public class DownloadLogFileApplicationTest {
 
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
-    public void test_listLogFiles_lists_rolled_files_when_opted_in() throws Exception {
-        downloadLogFileApplication.setAllowedLogFileNamePattern(DownloadLogFileApplication.ROLLED_LOG_FILE_NAME_PATTERN);
+    public void test_listLogFiles_lists_rolled_files_by_default() throws Exception {
         write(logs.resolve("application.log.2026-12-02.0.gz"), "rolled");
 
         String response = listLogFiles(20971520, HttpStatus.OK);
@@ -334,8 +331,7 @@ public class DownloadLogFileApplicationTest {
 
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
-    public void test_downloadLogFile_rolled_file_when_opted_in() throws Exception {
-        downloadLogFileApplication.setAllowedLogFileNamePattern(DownloadLogFileApplication.ROLLED_LOG_FILE_NAME_PATTERN);
+    public void test_downloadLogFile_rolled_file_by_default() throws Exception {
         byte[] content = new byte[] {0x1f, (byte) 0x8b, 0x08, 0x00, 0x01, 0x02};
         Path rolled = logs.resolve("application.log.2026-12-02.0.gz");
         Files.write(rolled, content);
@@ -387,11 +383,13 @@ public class DownloadLogFileApplicationTest {
 
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
-    public void test_downloadLogFile_rolled_file_refused_by_default() throws Exception {
+    public void test_downloadLogFile_rolled_file_refused_when_pattern_overridden() throws Exception {
+        downloadLogFileApplication.setAllowedLogFileNamePattern("(application|h2|h2-server)\\.log");
         Path rolled = logs.resolve("application.log.2026-12-02.0.gz");
         write(rolled, "rolled");
 
         downloadLogFile(rolled.toString(), 20971520, HttpStatus.FORBIDDEN);
+        downloadLogFile(logs.resolve("application.log").toString(), 20971520, HttpStatus.OK);
     }
 
     @Test
@@ -409,7 +407,10 @@ public class DownloadLogFileApplicationTest {
         downloadLogFileApplication.setAllowedLogFileNamePattern("   ");
         write(logs.resolve("my-module.log"), "custom logging");
 
+        write(logs.resolve("application.log.2026-12-02.0.gz"), "rolled");
+
         downloadLogFile(logs.resolve("application.log").toString(), 20971520, HttpStatus.OK);
+        downloadLogFile(logs.resolve("application.log.2026-12-02.0.gz").toString(), 20971520, HttpStatus.OK);
         downloadLogFile(logs.resolve("my-module.log").toString(), 20971520, HttpStatus.FORBIDDEN);
     }
 
@@ -429,7 +430,6 @@ public class DownloadLogFileApplicationTest {
     @Test
     @WithMockUser(authorities = "WebServiceAdmin")
     public void test_downloadLogFile_dot_dot_with_allowed_name_refused() throws Exception {
-        downloadLogFileApplication.setAllowedLogFileNamePattern(DownloadLogFileApplication.ROLLED_LOG_FILE_NAME_PATTERN);
         write(config.resolve("application.log.1"), "Not in the logs directory");
 
         downloadLogFile(logs + "/../config/application.log.1", 20971520, HttpStatus.FORBIDDEN);
@@ -596,14 +596,6 @@ public class DownloadLogFileApplicationTest {
     // ==================== allowed log file name patterns ====================
 
     @Test
-    public void defaultLogFileNamesTest() {
-        Pattern pattern = Pattern.compile(DownloadLogFileApplication.DEFAULT_ALLOWED_LOG_FILE_NAME_PATTERN);
-        assertMatches(pattern, true, "application.log", "h2.log", "h2-server.log");
-        assertMatches(pattern, false, "application.log.1", "application.log.2026-12-02.0.gz", "some-random-file.txt",
-            "APPLICATION.LOG", "application.logx", "xapplication.log", "application_log");
-    }
-
-    @Test
     public void rolledLogFileNamesTest() {
         Pattern pattern = Pattern.compile(DownloadLogFileApplication.ROLLED_LOG_FILE_NAME_PATTERN);
         String longName = "application.log." + "1".repeat(200) + ".gz";
@@ -615,7 +607,7 @@ public class DownloadLogFileApplicationTest {
         assertMatches(pattern, false, "some-random-file.txt", "application.log.doesNotExist.log",
             "application.log.2026-12-02.13.gz.txt", "application.log.1.", "application.log.tar", "application.logx",
             "xapplication.log", "other.log.2026-12-02.gz", "application.log.2026-12-02.sh", "application.log..",
-            "application.log.bak", "APPLICATION.LOG", longName + ".txt");
+            "application.log.bak", "APPLICATION.LOG", "application_log", longName + ".txt");
     }
 
     @Test
