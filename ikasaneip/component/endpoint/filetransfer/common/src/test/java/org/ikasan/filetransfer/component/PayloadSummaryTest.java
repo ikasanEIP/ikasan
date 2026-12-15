@@ -53,7 +53,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Test the payload summaries that the error reporting service stores in place of a file's content.
+ * Test the payload summaries and sizes that error reporting and wiretap use in place of a file's content.
  *
  * @author Ikasan Development Team
  */
@@ -79,6 +79,7 @@ public class PayloadSummaryTest
         Assert.assertTrue(summary, summary.contains("size=1048576 bytes"));
         Assert.assertFalse("summary must not hold the content", summary.contains("ZZZ"));
         Assert.assertTrue(summary, summary.length() < 200);
+        Assert.assertEquals(1048576L, payload.getPayloadSize());
     }
 
     @Test
@@ -96,6 +97,7 @@ public class PayloadSummaryTest
         Assert.assertTrue(summary, summary.contains("fileName=large.out"));
         Assert.assertTrue(summary, summary.contains(file.toString()));
         Assert.assertTrue(summary, summary.contains("size=4096 bytes"));
+        Assert.assertEquals(4096L, payload.getPayloadSize());
     }
 
     @Test
@@ -107,5 +109,6 @@ public class PayloadSummaryTest
         String summary = payload.getPayloadSummary();
 
         Assert.assertTrue(summary, summary.contains("size=unknown"));
+        Assert.assertEquals(-1L, payload.getPayloadSize());
     }
 }

@@ -175,7 +175,13 @@ public class DefaultPayload implements Payload, PayloadSummary
     {
         return "DefaultPayload [id=" + id
             + ", attributes=" + attributes
-            + ", size=" + (content == null ? 0 : content.length) + " bytes]";
+            + ", size=" + getPayloadSize() + " bytes]";
+    }
+
+    @Override
+    public long getPayloadSize()
+    {
+        return content == null ? 0 : content.length;
     }
 
 

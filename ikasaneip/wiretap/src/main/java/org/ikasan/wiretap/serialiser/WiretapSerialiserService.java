@@ -44,37 +44,56 @@ import java.util.Map;
 
 import org.ikasan.spec.wiretap.WiretapSerialiser;
 
-import org.slf4j.Logger; import org.slf4j.LoggerFactory;
-
 /**
  * Implementation of the WiretapSerialiser factory.
+ * <p>
+ * A serialiser registered for the payload's class is used when there is one. Otherwise the payload is turned into
+ * text by the default rules. Either way the text is limited by the {@link PayloadTextLimiter}; see there for the rules.
  * 
  * @author Ikasan Development Team
  * 
  */
 public class WiretapSerialiserService implements WiretapSerialiser<Object, String>
 {
-    private static Logger logger = LoggerFactory.getLogger(WiretapSerialiserService.class);
-
     private Map<Class<?>, WiretapSerialiser<Object,String>> serialisers;
 
+    private PayloadTextLimiter payloadTextLimiter;
+
+    /**
+     * Create a service that stores payloads in full, with no limit.
+     *
+     * @param serialisers serialisers by payload class
+     */
     public WiretapSerialiserService(Map<Class<?>, WiretapSerialiser<Object,String>> serialisers)
     {
-        this.serialisers = serialisers;
+        this(serialisers, new PayloadTextLimiter());
     }
-    
+
+    /**
+     * @param serialisers serialisers by payload class
+     * @param payloadTextLimiter the limit on the text stored
+     */
+    public WiretapSerialiserService(Map<Class<?>, WiretapSerialiser<Object,String>> serialisers, PayloadTextLimiter payloadTextLimiter)
+    {
+        this.serialisers = serialisers;
+        this.payloadTextLimiter = payloadTextLimiter;
+        if(payloadTextLimiter == null)
+        {
+            throw new IllegalArgumentException("payloadTextLimiter cannot be 'null'");
+        }
+    }
 
     public String serialise(Object source)
     {
-        WiretapSerialiser<Object,String> serialiser = this.serialisers.get(source.getClass());
-        if (serialiser == null)
-        {
-            if(source instanceof byte[] bytes)
-            {
-                return new String( bytes );
-            }
-            return source.toString();
-        }
-        return serialiser.serialise(source);
+        WiretapSerialiser<Object,String> serialiser = source == null || this.serialisers == null ? null : this.serialisers.get(source.getClass());
+        return this.payloadTextLimiter.toText(source, serialiser);
+    }
+
+    /**
+     * @return the limit on the text stored
+     */
+    public PayloadTextLimiter getPayloadTextLimiter()
+    {
+        return payloadTextLimiter;
     }
 }

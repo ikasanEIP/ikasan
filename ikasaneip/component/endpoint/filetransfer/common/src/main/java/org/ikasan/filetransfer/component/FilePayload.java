@@ -132,16 +132,21 @@ public class FilePayload implements Payload, PayloadSummary {
      */
     @Override
     public String getPayloadSummary() {
-        String size;
-        try {
-            size = Files.size(file) + " bytes";
-        } catch (IOException | RuntimeException e) {
-            size = "unknown";
-        }
+        long payloadSize = getPayloadSize();
+        String size = payloadSize < 0 ? "unknown" : payloadSize + " bytes";
         return "FilePayload [id=" + id
             + ", attributes=" + attributes
             + ", file=" + file
             + ", size=" + size + "]";
+    }
+
+    @Override
+    public long getPayloadSize() {
+        try {
+            return Files.size(file);
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
     }
 
     @Override

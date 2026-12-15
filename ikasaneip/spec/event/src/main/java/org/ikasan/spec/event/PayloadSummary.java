@@ -44,7 +44,8 @@ package org.ikasan.spec.event;
  * Contract for a payload that can describe itself in a short, bounded form.
  * <p>
  * Platform services that record a payload for diagnostics, such as the error reporting service, store the summary
- * instead of serialising the payload. Implement this on payloads whose content can be large, for example a file
+ * instead of serialising the payload. Wiretap and message history store the summary when the payload is larger than
+ * their limit, or its size is unknown. Implement this on payloads whose content can be large, for example a file
  * being transferred, so that recording them never copies their content.
  * <p>
  * Implementations must not read or copy the payload content, and must return quickly.
@@ -59,4 +60,16 @@ public interface PayloadSummary
      * @return the summary; never the payload content
      */
     String getPayloadSummary();
+
+    /**
+     * Get the size of the payload content in bytes, if it can be found cheaply.
+     * <p>
+     * Services use this to decide whether the content is small enough to record in full. It must not read the content.
+     *
+     * @return the size in bytes, or <code>-1</code> when it is not known
+     */
+    default long getPayloadSize()
+    {
+        return -1;
+    }
 }

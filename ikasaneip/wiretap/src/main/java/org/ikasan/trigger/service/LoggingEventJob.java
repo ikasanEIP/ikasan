@@ -41,15 +41,22 @@
 package org.ikasan.trigger.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import org.ikasan.spec.flow.FlowEvent;
+import org.ikasan.spec.wiretap.WiretapSerialiser;
+import org.ikasan.wiretap.serialiser.PayloadTextLimiter;
+import org.ikasan.wiretap.serialiser.WiretapSerialiserService;
 
 /**
  * Simple <code>FlowEventJob</code> implementation that simply logs the current
  * <code>FlowEvent</code>
+ * <p>
+ * The payload is turned into text by the wiretap serialiser, so the same size limit applies to the log line as to
+ * a stored wiretap.
  * 
  * @author Ikasan Development Team
  * 
@@ -61,6 +68,28 @@ public class LoggingEventJob implements FlowEventJob
      */
     private static final Logger logger = LoggerFactory.getLogger(LoggingEventJob.class);
 
+    private final WiretapSerialiser<Object,String> serialiser;
+
+    /**
+     * Create a job that logs at most {@link PayloadTextLimiter#DEFAULT_MAX_PAYLOAD_SIZE} of each payload.
+     */
+    public LoggingEventJob()
+    {
+        this(new WiretapSerialiserService(new HashMap<>(), new PayloadTextLimiter(true, PayloadTextLimiter.DEFAULT_MAX_PAYLOAD_SIZE)));
+    }
+
+    /**
+     * @param serialiser turns the payload into the text logged
+     */
+    public LoggingEventJob(WiretapSerialiser<Object,String> serialiser)
+    {
+        this.serialiser = serialiser;
+        if(serialiser == null)
+        {
+            throw new IllegalArgumentException("serialiser cannot be 'null'");
+        }
+    }
+
     /*
      * (non-Javadoc)
      * 
@@ -71,7 +100,9 @@ public class LoggingEventJob implements FlowEventJob
      */
     public void execute(String location, String moduleName, String flowName, FlowEvent event, Map<String, String> params)
     {
-        logger.info("FlowEvent module=[" + moduleName + "] flow=[" + flowName + "] location=[" + location + "] event=[" + event + "]");
+        logger.info("FlowEvent module=[" + moduleName + "] flow=[" + flowName + "] location=[" + location
+            + "] event=[identifier=" + event.getIdentifier() + ", relatedIdentifier=" + event.getRelatedIdentifier()
+            + ", timestamp=" + event.getTimestamp() + ", payload=" + new PayloadTextLimiter().toText(event.getPayload(), this.serialiser) + "]");
     }
 
     /*
