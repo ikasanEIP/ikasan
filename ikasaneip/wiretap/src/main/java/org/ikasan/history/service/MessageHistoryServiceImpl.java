@@ -59,6 +59,7 @@ import org.ikasan.spec.history.ComponentInvocationMetric;
 import org.ikasan.spec.history.MessageHistoryService;
 import org.ikasan.spec.search.PagedSearchResult;
 import org.ikasan.spec.wiretap.WiretapSerialiser;
+import org.ikasan.wiretap.serialiser.PayloadTextLimiter;
 
 /**
  * Implementation of the MessageHistoryService with Housekeeping
@@ -81,6 +82,9 @@ public class MessageHistoryServiceImpl implements MessageHistoryService<FlowInvo
     protected Integer messageHistoryDaysToLive = 7;
 
     private WiretapSerialiser<Object,String> serialiser;
+
+    /** no limit of its own: the serialiser applies the limit; this turns a serialiser failure into a marker */
+    private static final PayloadTextLimiter FAILSAFE = new PayloadTextLimiter();
 
 
     public MessageHistoryServiceImpl(MessageHistoryDao messageHistoryDao,  WiretapSerialiser<Object,String> serialiser)
@@ -150,7 +154,7 @@ public class MessageHistoryServiceImpl implements MessageHistoryService<FlowInvo
     {
         long expiry = System.currentTimeMillis() + (timeToLive * 60000);
         MetricEvent wiretapEvent = new MetricEvent(moduleName, flowName, componentName, event.getIdentifier(),
-                event.getRelatedIdentifier(), event.getTimestamp(), serialiser.serialise(event.getPayload()), expiry);
+                event.getRelatedIdentifier(), event.getTimestamp(), FAILSAFE.toText(event.getPayload(), this.serialiser), expiry);
         this.messageHistoryDao.save(wiretapEvent);
     }
 

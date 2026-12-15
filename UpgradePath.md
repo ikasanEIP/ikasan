@@ -1,10 +1,55 @@
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
 
-> **Note:** This page covers the payload size limit for errors (IKASAN-2722), the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
+> **Note:** This page covers the payload size limit for wiretap and message history (IKASAN-2849), the payload size
+> limit for errors (IKASAN-2722), the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
 > console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
 > Upgrade notes for the other releases (3.3.x through 5.1.x) have not been written yet.
 > Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
+
+## Payload size limit for wiretap and message history (IKASAN-2849)
+
+This change is on the 5.1.x line (version 5.1.1-SNAPSHOT when it was made).
+
+### Summary
+Wiretaps, message history snapshots and the logging wiretap job no longer store the whole payload as text. Before,
+a wiretap or snapshot on a large payload turned all of it into a string in the flow's thread, and could run the
+module out of memory. The same limit now applies as for errors (IKASAN-2722).
+
+See the [wiretap readme](ikasaneip/wiretap/Readme.md#payload-size) for the details.
+
+### Behaviour changes
+- **Payload text over 5 MiB is cut.** It ends with `...[truncated: stored N of M bytes]` (or `characters`). This
+  applies to the output of registered and per-component wiretap serialisers too.
+- **File transfer payloads over the limit are stored as a summary.** For `DefaultPayload` (SFTP and FTP) and
+  `FilePayload` over the limit, or of unknown size, the wiretap holds the payload id, attributes (such as
+  `fileName`) and size, not the content. Files within the limit are stored as before.
+- **A wiretap no longer fails the flow** when the payload cannot be turned into text. The event is stored with
+  `[payload of type <class> not stored: <exception>]` and the failure is logged.
+- **A null payload** is stored as `null` instead of failing with a `NullPointerException`.
+- **The logging wiretap job's line has changed.** It is now
+  `event=[identifier=…, relatedIdentifier=…, timestamp=…, payload=…]`, with the payload text limited, instead of the
+  flow event's `toString()`.
+
+### Configuration
+Two new properties, both optional. They apply to wiretap, message history and the logging wiretap job:
+
+| Property | Default |
+|---|---|
+| `ikasan.wiretap.payload.persist` | `true` |
+| `ikasan.wiretap.payload.max-size` | `5242880` (5 MiB); zero or less means no limit |
+
+To keep the old behaviour, set `ikasan.wiretap.payload.max-size=0`.
+
+### Code and dependencies
+- **New default method:** `PayloadSummary.getPayloadSize()`, which returns `-1` when the size is not known.
+  `DefaultPayload` and `FilePayload` implement it.
+- **New class:** `org.ikasan.wiretap.serialiser.PayloadTextLimiter`. `WiretapSerialiserService` has a new constructor
+  that takes one; the existing constructor applies no limit.
+- `WiretapEventFactoryDefaultImpl` has a new setter, `setPayloadTextLimiter`. `LoggingEventJob` has a new constructor
+  that takes the wiretap serialiser.
+- `ikasan-wiretap` now depends on `ikasan-spec-event`.
+- No database change.
 
 ## Payload size limit for errors (IKASAN-2722)
 

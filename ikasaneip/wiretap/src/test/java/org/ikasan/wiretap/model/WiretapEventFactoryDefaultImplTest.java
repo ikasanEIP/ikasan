@@ -43,6 +43,7 @@ package org.ikasan.wiretap.model;
 import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.wiretap.WiretapEvent;
 import org.ikasan.spec.wiretap.WiretapSerialiser;
+import org.ikasan.wiretap.serialiser.PayloadTextLimiter;
 import org.ikasan.wiretap.serialiser.WiretapSerialiserService;
 import org.junit.Assert;
 import org.junit.Before;
@@ -151,6 +152,68 @@ public class WiretapEventFactoryDefaultImplTest
         Assert.assertTrue(wiretapEvent.getComponentName().equals("componentName"));
         Assert.assertTrue(wiretapEvent.getExpiry() == 0L);
         Assert.assertTrue(wiretapEvent.getEvent().equals("component1"));
+    }
+
+    /**
+     * A component serialiser's output is cut to the default serialiser's limit.
+     */
+    @Test
+    public void test_newEvent_cuts_component_serialiser_output_to_the_limit()
+    {
+        WiretapSerialiser<Object,String> limited = new WiretapSerialiserService(serialisers, new PayloadTextLimiter(true, 4));
+        WiretapEventFactory wiretapEventFactory = new WiretapEventFactoryDefaultImpl(limited);
+        wiretapEventFactory.setSerialiser("componentName", (WiretapSerialiser<Object,String>) source -> "component-output");
+        FlowEvent flowEvent = new GenericFlowEvent<String, Integer>("id", Integer.valueOf(1));
+
+        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent("moduleName", "flowName", "componentName", flowEvent, 0L);
+
+        Assert.assertEquals("comp...[truncated: stored 4 of 16 characters]", wiretapEvent.getEvent());
+    }
+
+    /**
+     * The default serialiser's limit applies to the default payload text.
+     */
+    @Test
+    public void test_newEvent_cuts_default_serialiser_output_to_the_limit()
+    {
+        WiretapSerialiser<Object,String> limited = new WiretapSerialiserService(serialisers, new PayloadTextLimiter(true, 4));
+        WiretapEventFactory wiretapEventFactory = new WiretapEventFactoryDefaultImpl(limited);
+        FlowEvent flowEvent = new GenericFlowEvent<String, String>("id", "payload-text");
+
+        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent("moduleName", "flowName", "componentName", flowEvent, 0L);
+
+        Assert.assertEquals("payl...[truncated: stored 4 of 12 characters]", wiretapEvent.getEvent());
+    }
+
+    /**
+     * A failing component serialiser is recorded as a marker and does not fail the flow.
+     */
+    @Test
+    public void test_newEvent_with_failing_component_serialiser_stores_a_marker()
+    {
+        WiretapEventFactory wiretapEventFactory = new WiretapEventFactoryDefaultImpl(this.serialiser);
+        wiretapEventFactory.setSerialiser("componentName", (WiretapSerialiser<Object,String>) source -> { throw new IllegalStateException("broken"); });
+        FlowEvent flowEvent = new GenericFlowEvent<String, Integer>("id", Integer.valueOf(1));
+
+        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent("moduleName", "flowName", "componentName", flowEvent, 0L);
+
+        Assert.assertEquals("[payload of type java.lang.Integer not stored: java.lang.IllegalStateException]", wiretapEvent.getEvent());
+    }
+
+    /**
+     * Nothing is stored when payloads are not to be persisted, even by a component serialiser.
+     */
+    @Test
+    public void test_newEvent_stores_no_payload_when_persist_is_off()
+    {
+        WiretapSerialiser<Object,String> off = new WiretapSerialiserService(serialisers, new PayloadTextLimiter(false, 0));
+        WiretapEventFactory wiretapEventFactory = new WiretapEventFactoryDefaultImpl(off);
+        wiretapEventFactory.setSerialiser("componentName", (WiretapSerialiser) new ComponentSerialiser());
+        FlowEvent flowEvent = new GenericFlowEvent<String, Integer>("id", Integer.valueOf(1));
+
+        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent("moduleName", "flowName", "componentName", flowEvent, 0L);
+
+        Assert.assertEquals(PayloadTextLimiter.NOT_STORED, wiretapEvent.getEvent());
     }
 
     /**

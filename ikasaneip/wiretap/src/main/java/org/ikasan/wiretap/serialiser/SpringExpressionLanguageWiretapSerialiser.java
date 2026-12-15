@@ -45,7 +45,7 @@ public class SpringExpressionLanguageWiretapSerialiser <T> implements WiretapSer
     @Override
     public String serialise(T source)
     {
-        logger.debug("Wiretap Serialising the source message [{}] using serialiser [{}]", source.toString(), this.toString());
+        logger.debug("Wiretap serialising a source of type [{}] using serialiser [{}]", source == null ? null : source.getClass().getName(), this);
         if (eventNameInExpression == null){
             EvaluationContext evaluationContext = new StandardEvaluationContext(source);           
             return parseExpression.getValue(evaluationContext).toString();

@@ -19,6 +19,7 @@ import org.ikasan.wiretap.dao.HibernateWiretapDao;
 import org.ikasan.wiretap.listener.JobAwareFlowEventListener;
 import org.ikasan.wiretap.model.WiretapEventFactory;
 import org.ikasan.wiretap.model.WiretapEventFactoryDefaultImpl;
+import org.ikasan.wiretap.serialiser.PayloadTextLimiter;
 import org.ikasan.wiretap.serialiser.WiretapSerialiserService;
 import org.ikasan.wiretap.service.WiretapServiceImpl;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -46,6 +47,14 @@ public class WiretapAutoConfiguration {
     @Value("${message.history.events.ttl.days:7}")
     private int messageHistoryEventsTtlDays;
 
+    /** whether wiretap and message history store the payload at all */
+    @Value("${ikasan.wiretap.payload.persist:true}")
+    private boolean persistPayload;
+
+    /** the most bytes or characters of a payload that wiretap and message history store; zero or less means no limit */
+    @Value("${ikasan.wiretap.payload.max-size:" + PayloadTextLimiter.DEFAULT_MAX_PAYLOAD_SIZE + "}")
+    private int maxPayloadSize;
+
     @Bean
     @DependsOn({"liquibase","moduleMetadataDashboardRestService"})
     JobAwareFlowEventListener wiretapFlowEventListener(Map<String, FlowEventJob> flowEventJobs, TriggerDao triggerDao
@@ -62,7 +71,7 @@ public class WiretapAutoConfiguration {
 
     @Bean
     WiretapSerialiser wiretapSerialiser() {
-        return new WiretapSerialiserService(new HashMap<>());
+        return new WiretapSerialiserService(new HashMap<>(), new PayloadTextLimiter(persistPayload, maxPayloadSize));
     }
 
     @Bean
@@ -96,8 +105,8 @@ public class WiretapAutoConfiguration {
     }
 
     @Bean
-    LoggingEventJob loggingJob() {
-        return new LoggingEventJob();
+    LoggingEventJob loggingJob(WiretapSerialiser wiretapSerialiser) {
+        return new LoggingEventJob(wiretapSerialiser);
     }
 
     @Bean

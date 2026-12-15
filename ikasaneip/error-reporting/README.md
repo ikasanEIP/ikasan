@@ -98,5 +98,5 @@ The summary must be short and must not read or copy the content. Errors on that 
 ## What is not covered
 
 - **Exclusions and replay** still serialise the whole event: they need it to resubmit or replay the event.
-- **Wiretaps and message history** store the payload as text through their own serialiser. Limiting them is planned
-  in a separate JIRA.
+- **Wiretaps and message history** have their own limit, set by the `ikasan.wiretap.payload.*` properties. See the
+  [wiretap readme](../wiretap/Readme.md#payload-size).

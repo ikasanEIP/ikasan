@@ -43,6 +43,8 @@ package org.ikasan.wiretap.model;
 import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.wiretap.WiretapEvent;
 import org.ikasan.spec.wiretap.WiretapSerialiser;
+import org.ikasan.wiretap.serialiser.PayloadTextLimiter;
+import org.ikasan.wiretap.serialiser.WiretapSerialiserService;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -50,6 +52,10 @@ import java.util.Map;
 /**
  * Default Iimplementation of the WiretapEventFactory based on the creation
  * of a WiretapEvent.
+ * <p>
+ * The payload text is limited by a {@link PayloadTextLimiter}, whichever serialiser produces it: the one set for
+ * the component, or the default one. Unless one is set, the limiter of the default serialiser is used when that is
+ * a {@link WiretapSerialiserService}, otherwise there is no limit.
  * 
  * @author Ikasan Development Team
  *
@@ -59,6 +65,8 @@ public class WiretapEventFactoryDefaultImpl implements WiretapEventFactory
     private WiretapSerialiser<Object,String> serialiser;
 
     private Map<String,WiretapSerialiser> serialisers = new HashMap<String,WiretapSerialiser>();
+
+    private PayloadTextLimiter payloadTextLimiter;
 
     /**
      * Constructor
@@ -87,13 +95,57 @@ public class WiretapEventFactoryDefaultImpl implements WiretapEventFactory
             final FlowEvent<String,Object> event, final long expiry)
     {
         return new WiretapFlowEvent(moduleName, flowName, componentName, event.getIdentifier(), event.getRelatedIdentifier(), System.currentTimeMillis(),
-                getSerialiser(componentName).serialise(event.getPayload()), expiry);
+                toText(componentName, event.getPayload()), expiry);
     }
 
     /**
      * Override default serialiser
      * @param serialiser
      */
+    /**
+     * Turn the payload into the text to store, within the limit. Never throws.
+     */
+    protected String toText(String componentName, Object payload)
+    {
+        WiretapSerialiser<Object,String> componentSerialiser = getSerialiser(componentName);
+        if(componentSerialiser instanceof WiretapSerialiserService
+            && (this.payloadTextLimiter == null
+                || this.payloadTextLimiter == ((WiretapSerialiserService) componentSerialiser).getPayloadTextLimiter()))
+        {
+            // already applies the limit and handles failures
+            return componentSerialiser.serialise(payload);
+        }
+
+        return getPayloadTextLimiter().toText(payload, componentSerialiser);
+    }
+
+    /**
+     * Set the limit on the payload text, in place of the default serialiser's limit.
+     * @param payloadTextLimiter
+     */
+    public void setPayloadTextLimiter(PayloadTextLimiter payloadTextLimiter)
+    {
+        this.payloadTextLimiter = payloadTextLimiter;
+    }
+
+    /**
+     * @return the limit on the payload text
+     */
+    public PayloadTextLimiter getPayloadTextLimiter()
+    {
+        if(this.payloadTextLimiter != null)
+        {
+            return this.payloadTextLimiter;
+        }
+
+        if(this.serialiser instanceof WiretapSerialiserService wiretapSerialiserService)
+        {
+            return wiretapSerialiserService.getPayloadTextLimiter();
+        }
+
+        return new PayloadTextLimiter();
+    }
+
     public void setSerialiser(WiretapSerialiser<Object,String> serialiser)
     {
         this.serialiser = serialiser;
