@@ -35,7 +35,7 @@ One entry per directory under `ikasaneip/`.
 | Module | Artifact | Purpose | Docs |
 |---|---|---|---|
 | [flow](flow) | `ikasan-flow` | Flow implementation (`visitorPatternFlow`): `VisitingInvokerFlow` and a `*FlowElementInvoker` for each component type | none |
-| [module](module) | `ikasan-module` | Module implementation: `SimpleModule`, `AbstractModule`, module services and startup control | none |
+| [module](module) | `ikasan-module` | Module implementation: `SimpleModule`, `AbstractModule`, module services and startup control | [README.md](module/README.md) |
 | [builder](builder) | `ikasan-builder-parent` | Fluent builder API for modules, flows and components (`jar`), plus Spring factories (`spring`) | [builder/jar/IkasanBuilderOverview.md](builder/jar/IkasanBuilderOverview.md) |
 | [component-factory](component-factory) | `ikasan-component-factory` | Spring component factories, mainly for JMS consumers and producers. **Only built by the `core-and-components` profile** | none |
 | [scheduler](scheduler) | `ikasan-scheduler` | Scheduler implementation (`SchedulerFactory`, `ScheduledJobFactory`) used by scheduled components. Compiles for Java 17 (it sets its own compiler level) | none |

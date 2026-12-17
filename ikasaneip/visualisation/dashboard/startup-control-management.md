@@ -70,3 +70,8 @@ It is possible to manage the flow start up types for an entire module. In order 
 
 Once selected the following screen will appear. Flow startup types can be individually set by double clicking on the icon associated with each flow. If multiple flows are selected (check boxes) and a startup type icon double clicked on, all selected flows will have the startup type that is chosen set on it.   
 <img src="../../developer/docs/quickstart-images/module-startup-management.png" width="100%">
+
+### Setting Flow Start Up from Module Properties
+
+Startup types can also be set from the module's application properties, so they are applied each time the module
+starts without using the dashboard. See [Flow startup types](../../module/README.md#flow-startup-types) in the module README.
