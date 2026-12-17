@@ -121,6 +121,9 @@ its components and its own configuration.
   - **Automatic:** the flow starts with the module.
   - **Disabled:** nobody can start the flow until its startup type is changed. You must give a comment when you
     disable a flow, so others can see why; the comment is shown in this section.
+
+  Startup types can also be set for many flows at once from the module's properties when it starts; see
+  [Flow startup types](../../module/README.md#flow-startup-types).
 - **Components** lists the flow's components in the order events pass through them, starting with the consumer.
   Each component shows its type, the component that comes next (a router lists each of its routes), any wiretap
   triggers, and whether it has its own configuration. Select a component's name to open its
@@ -181,6 +184,9 @@ A trigger copies each event as it passes the component. A component can have up 
 Each **Add …** button is shown only while the component does not have that trigger. A trigger works from the moment
 it is created and stops when it is deleted; the flow does not need restarting. Deleting a trigger asks you to confirm
 first. It does not delete events already stored; they stay until they expire.
+
+Wiretap triggers can also be created, updated and deleted from the module's properties when it starts, so they are
+the same in every environment; see [Wiretap triggers](../../module/README.md#wiretap-triggers) in the module README.
 
 A wiretap stores the event in the same transaction as the flow's work, when the flow is transactional. If you find a
 wiretap event, the flow completed the transaction it was in.

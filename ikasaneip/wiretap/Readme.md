@@ -12,6 +12,9 @@ This service provides a high level of visibility on all data events, and coupled
 to all of the intended endpoints.</br>
 The Wiretap Service works out of the box and requires no coding. See the Dashboard documentation for details on how to set up wiretaps on a component.
 
+Wiretap triggers can also be set from the module's application properties, so they are created, updated or deleted
+each time the module starts. See [Wiretap triggers](../module/README.md#wiretap-triggers) in the module README.
+
 ## Payload size
 Wiretaps, message history snapshots and the logging wiretap job store the payload as text. So that a large payload
 cannot run the module out of memory, that text is limited (IKASAN-2849).
