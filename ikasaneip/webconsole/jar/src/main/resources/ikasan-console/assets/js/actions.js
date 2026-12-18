@@ -122,41 +122,75 @@ function markBusy() {
 }
 
 /**
- * Sends the same change for each of several names, one after another in the order given, and keeps going when one is
- * refused. Then reloads the page and shows one message saying what was done; the changes that were refused are shown
- * in the error banner. When every change was refused, the page is not reloaded and only the errors are shown.
+ * Sends the same change for each of several items, one after another in the order given, each only once the one
+ * before it has finished. When a change is refused, onFailure decides what happens next; without it the run goes on.
+ * Then reloads the page and shows one message saying what was done; the changes that were refused are shown in the
+ * error banner. When nothing was changed, the page is not reloaded and only the errors are shown.
  * Returns false when nothing was changed.
  *
- * @param names what to change, for example flow names
- * @param operation an async function that sends the change for one name
- * @param describe a function given the names that were changed; returns the message for the reloaded page
+ * @param items what to change, in the order to change them
+ * @param operation an async function that sends the change for one item
+ * @param name a function giving an item's name for the messages; by default the item itself
+ * @param describe a function given what was changed, what was skipped ([{ name, reason }]) and, when the user stopped,
+ *                 what was left ({ name, reason, count }, count being the items not sent, the failed one included);
+ *                 returns the message for the reloaded page
+ * @param onFailure an async function given the item that was refused, the error and how many items come after it;
+ *                  resolves to 'skip' (go on to the next), 'retry' (send it again) or 'stop' (send no more)
  * @param beforeReload called, when something was changed, just before the page reloads
  */
-export async function actMany(names, operation, { describe, beforeReload } = {}) {
+export async function actInOrder(items, operation, { name = String, describe, onFailure, beforeReload } = {}) {
     const done = markBusy();
     const changed = [];
-    const failed = [];
-    for (const name of names) {
-        try {
-            await operation(name);
-            changed.push(name);
-        } catch (error) {
-            failed.push(`${name} (${error instanceof Error ? error.message : String(error)})`);
-            if (error.status === 401) {
-                // the session has ended and the login page is opening: sending the rest would fail too
-                break;
+    const skipped = [];
+    let stopped = null;
+    for (let index = 0; index < items.length && !stopped; index++) {
+        const item = items[index];
+        let answer;
+        do {
+            answer = null;
+            try {
+                await operation(item);
+                changed.push(name(item));
+            } catch (error) {
+                const reason = error instanceof Error ? error.message : String(error);
+                if (error.status === 401) {
+                    // the session has ended and the login page is opening: sending the rest would fail too
+                    answer = 'stop';
+                } else {
+                    answer = onFailure ? await onFailure(item, error, items.length - index - 1) : 'skip';
+                }
+                if (answer === 'skip') {
+                    skipped.push({ name: name(item), reason });
+                } else if (answer === 'stop') {
+                    stopped = { name: name(item), reason, count: items.length - index };
+                }
             }
-        }
+        } while (answer === 'retry');
     }
-    const errors = failed.length ? `${failed.length} failed: ${failed.join('; ')}.` : undefined;
+    const problems = skipped.map(({ name: skippedName, reason }) => `${skippedName} (${reason})`);
+    if (stopped) {
+        problems.push(`stopped at ${stopped.name} (${stopped.reason})`);
+    }
+    const errors = problems.length
+        ? `${skipped.length ? `${skipped.length} failed` : 'Failed'}: ${problems.join('; ')}.` : undefined;
     if (!changed.length) {
-        showError(errors);
+        if (errors) {
+            showError(errors);
+        }
         done();
         return false;
     }
     if (beforeReload) {
         beforeReload();
     }
-    reloadWithMessage(describe(changed), undefined, errors);
+    reloadWithMessage(describe(changed, skipped, stopped), undefined, errors);
     return true;
+}
+
+/**
+ * Sends the same change for each of several names, one after another in the order given, and keeps going when one is
+ * refused: actInOrder without a question after a failure. describe is given the names that were changed.
+ */
+export function actMany(names, operation, { describe, beforeReload } = {}) {
+    return actInOrder(names, operation, { describe: (changed) => describe(changed), beforeReload });
 }

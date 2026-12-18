@@ -49,7 +49,9 @@ import org.junit.Test;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.ikasan.web.console.ui.ConsoleTestModule.*;
@@ -307,6 +309,202 @@ public class ExclusionsPageTest
         assertThat(page.locator("#error-banner")).containsText("cannot be resubmitted when the flow");
         assertTrue(page.url(), page.url().contains("exclusion="));
         assertThat(button(page, "Resubmit")).isEnabled();
+    }
+
+    // ---- several exclusions at once ----
+
+    /** As excludedEvent, excluded the given number of seconds ago, so that tests know which is oldest. */
+    private String excludedEvent(String flowName, String payload, boolean harvested, int secondsAgo)
+    {
+        String uri = browser.module().reportError(
+            TestError.of(marker + "-component", "failed " + marker, payload).inFlow(flowName).withAction("ExcludeEvent"));
+        browser.module().exclude(flowName, uri, marker, payload, harvested, System.currentTimeMillis() - secondsAgo * 1000L);
+        return uri;
+    }
+
+    private static Locator selectAll(Page page)
+    {
+        return page.getByLabel("Select all exclusions", new Page.GetByLabelOptions().setExact(true));
+    }
+
+    private static Locator groupButton(Page page, String name)
+    {
+        return page.locator("#exclusion-group").getByRole(AriaRole.BUTTON,
+            new Locator.GetByRoleOptions().setName(name).setExact(true));
+    }
+
+    /** The payloads given, in the order the resubmission flow received them. */
+    private List<Object> resubmittedInOrder(String... payloads)
+    {
+        List<String> wanted = List.of(payloads);
+        return browser.module().resubmittedEvents().stream().filter(wanted::contains).toList();
+    }
+
+    private static void reloadedWith(Page page, String message)
+    {
+        assertThat(page.locator("#flash-banner")).containsText(message);
+        waitUntilLoaded(page);
+    }
+
+    @Test
+    public void read_console_user_cannot_select_exclusions()
+    {
+        excludedEvent(RESUBMISSION_FLOW_NAME, "not selectable " + marker, false);
+        Page page = open(VIEWER, "?identifier=" + marker);
+        assertThat(results(page)).hasCount(1);
+        assertThat(page.locator("#results input[type=checkbox]")).hasCount(0);
+        assertThat(page.locator("#exclusion-group")).hasCount(0);
+    }
+
+    @Test
+    public void harvested_exclusions_cannot_be_selected()
+    {
+        excludedEvent(RESUBMISSION_FLOW_NAME, "harvested " + marker, true, 30);
+        excludedEvent(RESUBMISSION_FLOW_NAME, "first " + marker, false, 20);
+        excludedEvent(RESUBMISSION_FLOW_NAME, "second " + marker, false, 10);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+        assertThat(page.locator("#exclusion-group")).isHidden();
+        Locator harvestedBox = results(page).last().locator("input.exclusion-select");
+        assertThat(harvestedBox).isDisabled();
+        assertThat(harvestedBox).hasAttribute("title", Pattern.compile("from the Dashboard"));
+
+        results(page).first().locator("input.exclusion-select").check();
+        assertThat(page.locator("#exclusion-group-count")).hasText("1 of 2 exclusions selected");
+        assertEquals(Boolean.TRUE, selectAll(page).evaluate("box => box.indeterminate"));
+
+        selectAll(page).check();
+        assertThat(page.locator("#exclusion-group-count")).hasText("2 of 2 exclusions selected");
+        assertThat(harvestedBox).not().isChecked();
+        assertThat(page.locator("#exclusion-group")).containsText("Processed oldest first");
+
+        selectAll(page).uncheck();
+        assertThat(page.locator("#exclusion-group")).isHidden();
+    }
+
+    @Test
+    public void write_console_user_resubmits_several_exclusions_oldest_first()
+    {
+        String oldest = "oldest " + marker;
+        String middle = "middle " + marker;
+        String newest = "newest " + marker;
+        String oldestUri = excludedEvent(RESUBMISSION_FLOW_NAME, oldest, false, 30);
+        excludedEvent(RESUBMISSION_FLOW_NAME, newest, false, 10);
+        excludedEvent(RESUBMISSION_FLOW_NAME, middle, false, 20);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+        assertThat(results(page)).hasCount(3);
+
+        selectAll(page).check();
+        String[] question = new String[1];
+        page.onceDialog(dialog -> { question[0] = dialog.message(); dialog.accept(); });
+        groupButton(page, "Resubmit").click();
+        reloadedWith(page, "Resubmitted 3 events, oldest first: " + marker + " (");
+        assertEquals("Resubmit 3 events, oldest first? Each is sent back into its flow, one at a time.", question[0]);
+
+        assertEquals(List.of(oldest, middle, newest), resubmittedInOrder(oldest, middle, newest));
+        assertThat(page.locator("#results tbody")).containsText("No exclusions match the search.");
+        assertThat(page.locator("#error-banner")).isHidden();
+
+        page.navigate(browser.module().url("exclusions?tab=actioned&exclusion=" + encode(oldestUri)));
+        waitUntilLoaded(page);
+        assertThat(section(page, "Action")).containsText("Resubmitted");
+        assertThat(section(page, "Action")).containsText(OPERATOR.username());
+    }
+
+    @Test
+    public void write_console_user_ignores_several_exclusions()
+    {
+        String first = "ignore first " + marker;
+        String second = "ignore second " + marker;
+        String uri = excludedEvent(RESUBMISSION_FLOW_NAME, first, false, 20);
+        excludedEvent(RESUBMISSION_FLOW_NAME, second, false, 10);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+
+        selectAll(page).check();
+        String[] question = new String[1];
+        page.onceDialog(dialog -> { question[0] = dialog.message(); dialog.accept(); });
+        groupButton(page, "Ignore").click();
+        reloadedWith(page, "Ignored 2 events: ");
+        assertEquals("Ignore 2 events? They are dropped and are not processed.", question[0]);
+        assertThat(page.locator("#results tbody")).containsText("No exclusions match the search.");
+        assertTrue(resubmittedInOrder(first, second).isEmpty());
+
+        page.navigate(browser.module().url("exclusions?tab=actioned&exclusion=" + encode(uri)));
+        waitUntilLoaded(page);
+        assertThat(section(page, "Action")).containsText("Ignored");
+    }
+
+    @Test
+    public void after_a_failure_the_user_skips_it_and_the_rest_are_resubmitted()
+    {
+        browser.expectConsoleError(error -> error.contains("404"));
+        String oldest = "skip oldest " + marker;
+        String newest = "skip newest " + marker;
+        excludedEvent(RESUBMISSION_FLOW_NAME, oldest, false, 30);
+        excludedEvent(FLOW_NAME, "stopped flow " + marker, false, 20);
+        excludedEvent(RESUBMISSION_FLOW_NAME, newest, false, 10);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+
+        selectAll(page).check();
+        page.onceDialog(dialog -> dialog.accept());
+        groupButton(page, "Resubmit").click();
+
+        Locator failure = page.locator("#failure-dialog");
+        assertThat(failure).isVisible();
+        assertThat(failure).containsText("Resubmitting failed");
+        assertThat(failure).containsText("Event " + marker + " in " + FLOW_NAME);
+        assertThat(failure).containsText("cannot be resubmitted when the flow");
+        assertThat(failure).containsText("1 more after this one");
+        failure.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Skip and continue")).click();
+
+        reloadedWith(page, "Resubmitted 2 events, oldest first");
+        assertThat(page.locator("#flash-banner")).containsText("Skipped 1: " + marker + " (");
+        assertThat(page.locator("#error-banner")).containsText("1 failed");
+        assertThat(page.locator("#error-banner")).containsText("cannot be resubmitted when the flow");
+        assertEquals(List.of(oldest, newest), resubmittedInOrder(oldest, newest));
+        assertThat(results(page)).hasCount(1);
+        assertThat(results(page).first()).containsText(FLOW_NAME);
+    }
+
+    @Test
+    public void after_a_failure_the_user_stops_and_the_rest_are_left()
+    {
+        browser.expectConsoleError(error -> error.contains("404"));
+        String oldest = "stop oldest " + marker;
+        String newest = "stop newest " + marker;
+        excludedEvent(RESUBMISSION_FLOW_NAME, oldest, false, 30);
+        excludedEvent(FLOW_NAME, "stopped flow " + marker, false, 20);
+        excludedEvent(RESUBMISSION_FLOW_NAME, newest, false, 10);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+
+        selectAll(page).check();
+        page.onceDialog(dialog -> dialog.accept());
+        groupButton(page, "Resubmit").click();
+        page.locator("#failure-dialog").getByRole(AriaRole.BUTTON,
+            new Locator.GetByRoleOptions().setName("Stop").setExact(true)).click();
+
+        reloadedWith(page, "Resubmitted 1 event, oldest first");
+        assertThat(page.locator("#flash-banner")).containsText("2 events left as they were.");
+        assertThat(page.locator("#error-banner")).containsText("stopped at " + marker);
+        assertEquals(List.of(oldest), resubmittedInOrder(oldest, newest));
+        assertThat(results(page)).hasCount(2);
+    }
+
+    @Test
+    public void cancelling_the_group_question_changes_nothing()
+    {
+        excludedEvent(RESUBMISSION_FLOW_NAME, "cancel one " + marker, false, 20);
+        excludedEvent(RESUBMISSION_FLOW_NAME, "cancel two " + marker, false, 10);
+        Page page = open(OPERATOR, "?identifier=" + marker);
+
+        selectAll(page).check();
+        page.onceDialog(dialog -> dialog.dismiss());
+        groupButton(page, "Ignore").click();
+        assertThat(groupButton(page, "Ignore")).isEnabled();
+        assertThat(page.locator("#flash-banner")).isHidden();
+
+        page.navigate(browser.module().url("exclusions?identifier=" + marker));
+        waitUntilLoaded(page);
+        assertThat(results(page)).hasCount(2);
     }
 
     @Test

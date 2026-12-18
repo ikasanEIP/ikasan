@@ -256,14 +256,27 @@ public final class ConsoleTestModule
      * Stores the exclusion of an error's event, as the flow does when the error's action is to exclude it. The payload
      * is serialised with the flow's serialiser, as the flow stores it, so that it can be resubmitted.
      */
-    @SuppressWarnings("unchecked")
     public void exclude(String flowName, String errorUri, String eventId, String payload, boolean harvested)
+    {
+        exclude(flowName, errorUri, eventId, payload, harvested, 0L);
+    }
+
+    /**
+     * As {@link #exclude(String, String, String, String, boolean)}, excluded at the given time (milliseconds since the
+     * epoch), or now when it is 0.
+     */
+    @SuppressWarnings("unchecked")
+    public void exclude(String flowName, String errorUri, String eventId, String payload, boolean harvested, long timestamp)
     {
         ExclusionEventDao<String, ExclusionEventImpl> dao =
             ikasanApplication.getBean("exclusionServiceExclusionEventDao", ExclusionEventDao.class);
         Flow flow = (Flow) moduleService().getModule(MODULE_NAME).getFlow(flowName);
         byte[] event = (byte[]) flow.getSerialiserFactory().getDefaultSerialiser().serialise(payload);
         ExclusionEventImpl exclusion = new ExclusionEventImpl(MODULE_NAME, flowName, eventId, event, errorUri);
+        if (timestamp != 0L)
+        {
+            exclusion.setTimestamp(timestamp);
+        }
         if (harvested)
         {
             exclusion.setHarvested(true);
