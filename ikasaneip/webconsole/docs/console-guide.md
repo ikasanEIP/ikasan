@@ -325,6 +325,28 @@ consumer), and the flow must be running or paused. Otherwise the module refuses,
 The user recorded for a resubmit or ignore, on the Actioned tab and in the [system events](#9-system-events), is the
 user logged in to the console.
 
+#### Resubmitting or ignoring several exclusions
+
+Write-level users can tick exclusions in the first column of the search results, or tick the box in its heading to
+select every exclusion on the page. Harvested exclusions cannot be ticked. To act on more exclusions at once, show 100
+results a page; results are newest first, so the oldest exclusions are on the last page.
+
+Once an exclusion is ticked, a bar above the results shows how many are selected and offers **Resubmit** and
+**Ignore**. Each asks you to confirm first, then:
+
+- The selected exclusions are processed **oldest first**, by when each was excluded, whatever order the page shows
+  them in. Each is sent only once the one before it has finished, so resubmitted events reach the flow in the order
+  they were first excluded.
+- If one is refused, for example because its flow is stopped, a box names the event and gives the reason. Choose
+  **Skip and continue** to leave it and go on with the next, **Retry** to send it again, for example after starting
+  its flow, or **Stop** to leave it and every exclusion after it as they are. Pressing Escape also stops.
+- At the end the search reloads with one message, such as "Resubmitted 3 events, oldest first: ...". Events that were
+  skipped, or where you stopped, are named in the message, with the reasons in a red banner. Those exclusions are still
+  in the results; the others have moved to the Actioned tab.
+
+Each exclusion is resubmitted or ignored as if you had done it on its own, so each is recorded under your name on the
+Actioned tab and in the system events.
+
 ### Actioned tab
 
 ![Actioned exclusions](images/console-actioned.png)
