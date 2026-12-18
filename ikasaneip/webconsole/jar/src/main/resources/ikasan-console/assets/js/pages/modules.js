@@ -5,12 +5,13 @@
  *   GET  rest/moduleControl/{module}                       flow states and when each flow entered its state
  *   PUT  rest/moduleControl                                start, start paused, pause, resume, stop (write)
  *   PUT  rest/moduleControl/startupMode                    startup type and comment (write)
+ * Group actions on the flows ticked in the flows table send the same one-flow requests, once for each flow.
  *   GET/PUT  rest/moduleControl/isActivated, /activator    module activation (admin)
  *   rest/configuration/...                                 configurations, see configuration.js
  *   GET/PUT/DELETE rest/wiretap/trigger(s)                 wiretap triggers (changes need write)
  */
 import { get, put, del, moduleName, showError } from '../api.js';
-import { act } from '../actions.js';
+import { act, actMany } from '../actions.js';
 import { consoleUser } from '../user.js';
 import { hasLevel } from '../roles.js';
 import { h, replace, simpleName, details, table, stateLabel, setLoaded, card, fold, breadcrumbs, field, formatTime } from '../dom.js';
@@ -32,6 +33,9 @@ const FLOW_ACTIONS = {
 };
 
 const STARTUP_TYPES = [['MANUAL', 'Manual'], ['AUTOMATIC', 'Automatic'], ['DISABLED', 'Disabled']];
+
+/** The flows ticked before a group action, kept over the reload that follows it so they stay ticked. */
+const SELECTION_KEY = 'ikasan-console-selected-flows';
 
 /** How long a wiretap trigger created here keeps the events it stores: 720 minutes is 12 hours. */
 const DEFAULT_TIME_TO_LIVE = 720;
@@ -200,10 +204,150 @@ async function activationPanel(user) {
         }, activated ? 'Deactivate' : 'Activate'));
 }
 
+/** The flow names kept by a group action before the page reloaded, or none; reading them forgets them. */
+function keptSelection() {
+    const raw = window.sessionStorage.getItem(SELECTION_KEY);
+    window.sessionStorage.removeItem(SELECTION_KEY);
+    try {
+        const kept = JSON.parse(raw);
+        return kept && kept.module === moduleName && Array.isArray(kept.flows) ? kept.flows : [];
+    } catch (ignored) {
+        return [];
+    }
+}
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/**
+ * Checkboxes to tick flows in the flows table, and a toolbar to act on the ticked flows together: change their state,
+ * or set their startup type. Shown only to write-level users. Each group action sends the one-flow request for each
+ * ticked flow in turn, in the order of the table. A state change is sent only to the flows whose state allows it, by
+ * the same rules as each row's buttons; the others are skipped and named in the message.
+ */
+function flowSelection(flows, states) {
+    const names = flows.map((flow) => flow.name);
+    const kept = new Set(keptSelection());
+    const boxes = new Map(names.map((name) => [name, h('input', {
+        type: 'checkbox',
+        class: 'form-check-input flow-select',
+        'aria-label': `Select ${name}`,
+        checked: kept.has(name),
+        onchange: () => update()
+    })]));
+    const all = h('input', {
+        type: 'checkbox',
+        id: 'select-all-flows',
+        class: 'form-check-input',
+        'aria-label': 'Select all flows',
+        onchange: () => {
+            boxes.forEach((box) => { box.checked = all.checked; });
+            update();
+        }
+    });
+    const selected = () => names.filter((name) => boxes.get(name).checked);
+    const keepSelection = () => window.sessionStorage.setItem(SELECTION_KEY,
+        JSON.stringify({ module: moduleName, flows: selected() }));
+
+    const count = h('span', { id: 'flow-group-count', class: 'fw-semibold', role: 'status', 'aria-live': 'polite' });
+
+    const allows = (action, name) => actionsFor(states.get(name)).includes(action);
+    const runAction = (action) => {
+        const chosen = selected();
+        const allowed = chosen.filter((name) => allows(action, name));
+        const skipped = chosen.filter((name) => !allows(action, name));
+        const [, , done] = FLOW_ACTIONS[action];
+        return actMany(allowed, (flowName) => put('rest/moduleControl', { moduleName, flowName, action }), {
+            beforeReload: keepSelection,
+            describe: (changed) => `${plural(changed.length, 'flow')} ${done}: ${changed.join(', ')}.`
+                + (skipped.length ? ` Skipped ${skipped.length}, whose state does not allow it: `
+                    + `${skipped.map((name) => `${name} (${states.get(name) || 'unknown'})`).join(', ')}.` : '')
+        });
+    };
+    const actionButtons = new Map(Object.keys(FLOW_ACTIONS).map((action) => [action, h('button', {
+        type: 'button',
+        class: `btn ${FLOW_ACTIONS[action][1]}`,
+        'data-action': action,
+        onclick: () => runAction(action)
+    }, FLOW_ACTIONS[action][0])]));
+
+    const type = h('select', { id: 'group-startup-type', class: 'form-select form-select-sm', 'aria-label': 'Startup type',
+        onchange: () => update() },
+        STARTUP_TYPES.map(([value, label]) => h('option', { value }, label)));
+    const comment = h('input', { id: 'group-startup-comment', type: 'text', class: 'form-control form-control-sm',
+        'aria-label': 'Comment', 'aria-describedby': 'group-startup-hint', oninput: () => update() });
+    const setType = h('button', { type: 'submit', class: 'btn btn-sm btn-primary' }, 'Set startup type');
+    const hint = h('div', { id: 'group-startup-hint', class: 'form-text mt-0' });
+    const startupForm = h('form', {
+        class: 'group-startup d-flex flex-wrap align-items-center gap-2',
+        'aria-label': 'Startup type of the selected flows',
+        onsubmit: (event) => {
+            event.preventDefault();
+            const chosen = selected();
+            const startupType = type.value;
+            const label = STARTUP_TYPES.find(([value]) => value === startupType)[1].toLowerCase();
+            if (startupType === 'DISABLED' && !window.confirm(`Disable ${plural(chosen.length, 'flow')}? `
+                + 'They cannot be started until their startup type is changed.')) {
+                return null;
+            }
+            return actMany(chosen, (flowName) => put('rest/moduleControl/startupMode',
+                { moduleName, flowName, startupType, comment: comment.value }), {
+                beforeReload: keepSelection,
+                describe: (changed) => `Startup type set to ${label} on ${plural(changed.length, 'flow')}: `
+                    + `${changed.join(', ')}.`
+            });
+        }
+    },
+        h('span', { class: 'group-label' }, 'Startup type'), type, comment, setType, hint);
+
+    const toolbar = h('div', { id: 'flow-group', class: 'flow-group d-flex flex-wrap align-items-start gap-3 mb-3',
+        role: 'group', 'aria-label': 'Selected flows', hidden: true },
+        count,
+        h('div', { class: 'btn-group btn-group-sm button-group', role: 'group', 'aria-label': 'Control the selected flows' },
+            [...actionButtons.values()]),
+        startupForm);
+
+    function update() {
+        const chosen = selected();
+        toolbar.hidden = chosen.length === 0;
+        all.checked = chosen.length > 0 && chosen.length === names.length;
+        all.indeterminate = chosen.length > 0 && chosen.length < names.length;
+        boxes.forEach((box) => {
+            const row = box.closest('tr');
+            if (row) {
+                row.classList.toggle('table-active', box.checked);
+            }
+        });
+        count.textContent = `${chosen.length} of ${plural(names.length, 'flow')} selected`;
+        actionButtons.forEach((button, action) => {
+            const allowed = chosen.filter((name) => allows(action, name)).length;
+            button.disabled = allowed === 0;
+            button.title = allowed === 0
+                ? 'None of the selected flows is in a state that allows this.'
+                : `${FLOW_ACTIONS[action][0]} ${allowed} of the ${chosen.length} selected flows.`;
+        });
+        const needsComment = type.value === 'DISABLED';
+        comment.required = needsComment;
+        comment.placeholder = needsComment ? 'Required for Disabled' : 'Optional';
+        setType.disabled = chosen.length === 0 || (needsComment && !comment.value.trim());
+        hint.textContent = needsComment && !comment.value.trim()
+            ? 'Give a comment to disable flows, so others can see why.'
+            : 'The comment is saved on every selected flow, replacing its comment.';
+    }
+
+    return {
+        heading: all,
+        box: (name) => boxes.get(name),
+        toolbar,
+        update
+    };
+}
+
 async function moduleView(user) {
     const canWrite = hasLevel(user, 'write');
     const { metadata, states, changes } = await loadModule();
+    const selection = canWrite && metadata.flows.length ? flowSelection(metadata.flows, states) : null;
     const rows = metadata.flows.map((flow) => [
+        selection ? selection.box(flow.name) : null,
         h('a', { href: pageLink(flow.name) }, flow.name),
         flow.consumer ? simpleName(flow.consumer.implementingClass) : '',
         stateLabel(states.get(flow.name)),
@@ -211,7 +355,14 @@ async function moduleView(user) {
         flow.flowStartupType ? flow.flowStartupType.toLowerCase() : '',
         canWrite ? flowActions(flow.name, states.get(flow.name), canWrite, user) : null
     ].filter((cell) => cell !== null));
-    const headings = ['Flow', 'Consumer', 'State', 'Since', 'Startup'].concat(canWrite ? ['Actions'] : []);
+    const headings = (selection ? [selection.heading] : [])
+        .concat(['Flow', 'Consumer', 'State', 'Since', 'Startup'], canWrite ? ['Actions'] : []);
+    const flowsTable = table(headings, rows, 'This module has no flows.', { id: 'flows', class:
+        `table table-sm table-hover align-middle data-table${selection ? ' selectable' : ''}` });
+    if (selection) {
+        // the row classes need the rows to exist, so the selection is drawn once the table is built
+        selection.update();
+    }
     return [
         card({ label: 'Module', title: metadata.name },
             details([
@@ -221,7 +372,8 @@ async function moduleView(user) {
             ]),
             await activationPanel(user)),
         card({ label: 'Flows', title: 'Flows' },
-            table(headings, rows, 'This module has no flows.', { id: 'flows' })),
+            selection ? selection.toolbar : null,
+            flowsTable),
         metadata.configuredResourceId
             ? configurationSection('Module configuration', 'rest/configuration/module', canWrite, { folded: true })
             : null

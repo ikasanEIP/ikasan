@@ -21,9 +21,12 @@ export function navigateWithMessage(href, message) {
     window.location.assign(target.href);
 }
 
-/** Reloads the page and shows message on it; section is the aria-label of the section to open and show. */
-export function reloadWithMessage(message, section) {
-    window.sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, section, page: here() }));
+/**
+ * Reloads the page and shows message on it; section is the aria-label of the section to open and show. error, when
+ * given, is shown in the error banner of the reloaded page, for a change that only partly worked.
+ */
+export function reloadWithMessage(message, section, error) {
+    window.sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, section, error, page: here() }));
     window.location.reload();
 }
 
@@ -47,6 +50,9 @@ export function showKeptMessage() {
     if (banner && flash.message) {
         banner.textContent = flash.message;
         banner.hidden = false;
+    }
+    if (flash.error) {
+        showError(flash.error);
     }
     if (flash.section) {
         const section = [...document.querySelectorAll('#page-body section[aria-label]')]
@@ -80,20 +86,12 @@ function hideKeptMessage() {
  *             removed what this page shows
  */
 export async function act(operation, { successMessage, section, goTo } = {}) {
-    const root = document.getElementById('page-body');
-    const buttons = [...root.querySelectorAll('button:not([disabled])')];
-    root.dataset.loaded = 'false';
-    root.setAttribute('aria-busy', 'true');
-    buttons.forEach((button) => { button.disabled = true; });
-    clearError();
-    hideKeptMessage();
+    const done = markBusy();
     try {
         await operation();
     } catch (error) {
         showError(error);
-        buttons.forEach((button) => { button.disabled = false; });
-        root.dataset.loaded = 'true';
-        root.setAttribute('aria-busy', 'false');
+        done();
         return false;
     }
     if (goTo) {
@@ -101,5 +99,64 @@ export async function act(operation, { successMessage, section, goTo } = {}) {
     } else {
         reloadWithMessage(successMessage, section);
     }
+    return true;
+}
+
+/**
+ * Marks the page as loading and disables its buttons, so nothing is sent twice. Returns a function that undoes it,
+ * enabling again only the buttons it disabled.
+ */
+function markBusy() {
+    const root = document.getElementById('page-body');
+    const buttons = [...root.querySelectorAll('button:not([disabled])')];
+    root.dataset.loaded = 'false';
+    root.setAttribute('aria-busy', 'true');
+    buttons.forEach((button) => { button.disabled = true; });
+    clearError();
+    hideKeptMessage();
+    return () => {
+        buttons.forEach((button) => { button.disabled = false; });
+        root.dataset.loaded = 'true';
+        root.setAttribute('aria-busy', 'false');
+    };
+}
+
+/**
+ * Sends the same change for each of several names, one after another in the order given, and keeps going when one is
+ * refused. Then reloads the page and shows one message saying what was done; the changes that were refused are shown
+ * in the error banner. When every change was refused, the page is not reloaded and only the errors are shown.
+ * Returns false when nothing was changed.
+ *
+ * @param names what to change, for example flow names
+ * @param operation an async function that sends the change for one name
+ * @param describe a function given the names that were changed; returns the message for the reloaded page
+ * @param beforeReload called, when something was changed, just before the page reloads
+ */
+export async function actMany(names, operation, { describe, beforeReload } = {}) {
+    const done = markBusy();
+    const changed = [];
+    const failed = [];
+    for (const name of names) {
+        try {
+            await operation(name);
+            changed.push(name);
+        } catch (error) {
+            failed.push(`${name} (${error instanceof Error ? error.message : String(error)})`);
+            if (error.status === 401) {
+                // the session has ended and the login page is opening: sending the rest would fail too
+                break;
+            }
+        }
+    }
+    const errors = failed.length ? `${failed.length} failed: ${failed.join('; ')}.` : undefined;
+    if (!changed.length) {
+        showError(errors);
+        done();
+        return false;
+    }
+    if (beforeReload) {
+        beforeReload();
+    }
+    reloadWithMessage(describe(changed), undefined, errors);
     return true;
 }
