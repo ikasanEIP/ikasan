@@ -89,7 +89,8 @@ The [REST API readme](../../rest/rest-module/readme.md#authorisation-levels) lis
   button to activate or deactivate it. Deactivating asks you to confirm first; the module's flows stop until it is
   activated again.
 - **Flows:** each flow with its consumer type, state, when it entered that state (**Since**) and startup type.
-  Write-level users get buttons for the actions the flow's state allows. Select a flow's name to open its
+  Write-level users get buttons for the actions the flow's state allows, and can tick several flows to act on them
+  together (see [Acting on several flows](#acting-on-several-flows)). Select a flow's name to open its
   [Flow page](#4-flow-page).
 
 | State | Meaning | Actions offered |
@@ -108,6 +109,25 @@ state shown is read again from the module. A flow's state can take a moment to c
 **Since** is the time, in your browser's time zone, at which the flow entered its current state, whether a user
 changed it or the flow did so itself, for example when it starts recovering from an error. The module keeps this time
 in memory only: after the module restarts, a flow that has not changed state since shows when the module created it.
+
+### Acting on several flows
+
+Write-level users can tick flows in the first column of the **Flows** table, or tick the box in its heading to
+select them all. The heading box shows as partly ticked when only some flows are selected. Once a flow is ticked, a
+bar above the table shows how many are selected, for example "2 of 12 flows selected", and offers:
+
+- **Start**, **Start paused**, **Pause**, **Resume** and **Stop**. Each acts on the selected flows whose state allows
+  it, by the same rules as the table above. Flows in another state are skipped, and the message after the reload names
+  them. A button is greyed out when none of the selected flows allows it; hover over it to see how many it will act on.
+  No action asks you to confirm first, as for a single flow.
+- **Startup type**, with a comment and a **Set startup type** button, sets the startup type of every selected flow. The
+  comment is saved on every selected flow, replacing its comment. **Disabled** needs a comment, and asks you to confirm
+  before it is saved.
+
+The flows are changed one at a time, in the order of the table, each as if you had changed it on its own: each change
+is recorded under your name. If some flows cannot be changed, the others still are; the page then names the ones that
+failed, with the reason, in a red banner. The flows stay selected after the page reloads, so you can follow one action
+with another, for example set the startup type of a group of flows and then start them.
 
 ## 4. Flow page
 
