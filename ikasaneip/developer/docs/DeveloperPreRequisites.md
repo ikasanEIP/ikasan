@@ -60,7 +60,7 @@ For more details on Java see [http://www.oracle.com/technetwork/java](http://www
 
 ### Version
 IkasanEIP version 5.1.x is compiled for Java 25 (see `maven.compiler.source` / `maven.compiler.target` in
-[ikasaneip/pom.xml](../../pom.xml)), so you need JDK 25 or later. The CI build (see [.travis.yml](../../../.travis.yml))
+[ikasaneip/pom.xml](../../pom.xml)), so you need JDK 25 or later. The CI build (see [build.yml](../../../.github/workflows/build.yml))
 currently runs on OpenJDK 26.
 
 Earlier release lines had lower requirements, for example IkasanEIP 4.0.x requires Java 17.
@@ -109,7 +109,7 @@ For more details on Maven see [http://maven.apache.org](http://maven.apache.org/
 
 ### Version
 
-The CI build for IkasanEIP 5.1.x uses Maven 3.9.16 (see [.travis.yml](../../../.travis.yml)). Use a recent Maven 3.9.x release.
+The CI build for IkasanEIP 5.1.x uses Maven 3.9.16 (see [setup-build](../../../.github/actions/setup-build/action.yml)). Use a recent Maven 3.9.x release.
 
 ### Installation
 

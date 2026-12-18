@@ -267,8 +267,8 @@
     </issueManagement>
     <!-- CI Server -->
     <ciManagement>
-        <system>travis-ci</system>
-        <url>https://travis-ci.org/github/ikasanEIP/ikasan/</url>
+        <system>GitHub Actions</system>
+        <url>https://github.com/ikasanEIP/ikasan/actions</url>
     </ciManagement>
     <!-- Repositories required for Ikasan modules -->
     <!-- Plugin repositories -->
