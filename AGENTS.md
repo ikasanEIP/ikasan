@@ -18,7 +18,7 @@ For how the runtime works (event lifecycle, failure handling, transactions), rea
 
 - **JDK 25 or later.** `ikasaneip/pom.xml` sets `maven.compiler.source`/`target` to 25, and CI runs OpenJDK 26.
 - **Maven 3.9.x.** CI uses 3.9.16.
-- CI is defined in [.travis.yml](.travis.yml) (full build and deploy) and
+- CI is defined in [.github/workflows/build.yml](.github/workflows/build.yml) (full build, snapshot deploy and release) and
   [.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) (console browser tests,
   archetype integration tests and sample tests).
 - **Local builds:** `.settings.xml` is written for CI (its `localRepository` is `${user.home}/.m2/repository`).

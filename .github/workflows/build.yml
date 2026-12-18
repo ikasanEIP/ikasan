@@ -1,0 +1,112 @@
+# The main build: compile and run the CI tests on every push and pull request, then
+#  - deploy the snapshot to OSS on a push to the release branch, and
+#  - sign and release to Maven Central on an ikasaneip-* tag.
+# The slower tests (console browser, archetype and sample tests) run in integration-tests.yml.
+#
+# Secrets (Settings -> Secrets and variables -> Actions):
+#  - repository secrets OSS_IKASAN_USER and OSS_IKASAN_PASS, used by .settings.xml for the ikasaneip-snapshots and
+#    ikasaneip-releases servers;
+#  - in the "release" environment, GPG_SECRET_KEYS and GPG_OWNERTRUST (base64 of the exported key and ownertrust)
+#    and GPG_PASSPHRASE.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['ikasaneip-*']
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a branch or tag waits for the running build rather than cancelling it, so that a deploy is never
+# stopped part way through. Pull request builds are superseded.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JAVA_VERSION: '26'
+
+jobs:
+  build:
+    name: Build and CI Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-build
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # The sample modules are not in the ci or all profiles, so they are neither built here nor deployed to OSS.
+      - name: Build and run the CI tests
+        run: mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Dmaven.javadoc.skip=true -Djava.security.egd=file:/dev/./urandom -Pci -B -V
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-reports
+          path: ikasaneip/**/target/surefire-reports/
+          if-no-files-found: ignore
+
+  deploy-snapshot:
+    name: Deploy snapshot to OSS
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/5.1.x'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-build
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Deploy the snapshot
+        env:
+          OSS_IKASAN_USER: ${{ secrets.OSS_IKASAN_USER }}
+          OSS_IKASAN_PASS: ${{ secrets.OSS_IKASAN_PASS }}
+        run: mvn -quiet --file ikasaneip/pom.xml deploy -DskipTests=true -Djava.security.egd=file:/dev/./urandom -Pall -B -V --settings .settings.xml
+
+  release:
+    name: Release to Maven Central
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/ikasaneip-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: release
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-build
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # maven-gpg-plugin signs through the agent, with the passphrase passed in loopback mode.
+      - name: Import the signing key
+        env:
+          GPG_SECRET_KEYS: ${{ secrets.GPG_SECRET_KEYS }}
+          GPG_OWNERTRUST: ${{ secrets.GPG_OWNERTRUST }}
+        run: |
+          mkdir -p ~/.gnupg
+          chmod 700 ~/.gnupg
+          echo use-agent >> ~/.gnupg/gpg.conf
+          echo pinentry-mode loopback >> ~/.gnupg/gpg.conf
+          echo allow-loopback-pinentry >> ~/.gnupg/gpg-agent.conf
+          gpg-connect-agent RELOADAGENT /bye
+          echo "$GPG_SECRET_KEYS" | base64 --decode | gpg --import --no-tty --batch --yes
+          echo "$GPG_OWNERTRUST" | base64 --decode | gpg --import-ownertrust
+          gpg --list-secret-keys --keyid-format long
+
+      # The release-sign-artifacts profile excludes the sample modules. The central-publishing-maven-plugin does not
+      # publish automatically: the deployment waits in the Central Portal until it is published there.
+      - name: Sign and deploy the release
+        env:
+          OSS_IKASAN_USER: ${{ secrets.OSS_IKASAN_USER }}
+          OSS_IKASAN_PASS: ${{ secrets.OSS_IKASAN_PASS }}
+          GPG_EXECUTABLE: gpg
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -quiet --file ikasaneip/pom.xml deploy -DskipTests=true -Djava.security.egd=file:/dev/./urandom -Prelease-sign-artifacts -B -V --settings .settings.xml

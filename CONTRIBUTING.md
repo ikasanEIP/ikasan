@@ -10,11 +10,15 @@ A copy of the agreement is also kept in this repository: [docs/CLA/ikasan_CLA.pd
 Prerequisites and build commands are described in the [README](./README.md#building-from-source) and
 [Developer Pre-Requisites](ikasaneip/developer/docs/DeveloperPreRequisites.md).
 
-CI is split between Travis and GitHub Actions.
+CI runs in GitHub Actions.
 
-[.travis.yml](.travis.yml) runs two stages:
-1. **build** - full build and tests (`-Pci`), without the sample modules
-2. **deploy** - publishes release-line branches and tags to OSS Sonatype. The sample modules are not deployed
+[.github/workflows/build.yml](.github/workflows/build.yml) runs on every push and pull request:
+1. **Build and CI Tests** - full build and tests (`-Pci`), without the sample modules
+2. **Deploy snapshot to OSS** - on a push to the release branch, deploys the snapshot to OSS Sonatype (`-Pall`)
+3. **Release to Maven Central** - on an `ikasaneip-*` tag, signs the release and uploads it to the Central Portal
+   (`-Prelease-sign-artifacts`, see [Release.md](ikasaneip/developer/docs/Release.md))
+
+The sample modules are not deployed.
 
 [.github/workflows/integration-tests.yml](.github/workflows/integration-tests.yml) runs three jobs on every push and pull request:
 - **Console Browser Tests** - the web console's Playwright tests (`-Pci,webconsole-ui-tests`,

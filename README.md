@@ -14,7 +14,7 @@ See [A Quick Overview](./QuickOverview.md) for the main concepts, and [ARCHITECT
 
 Prerequisites: JDK 25 or later and Maven 3.9.x (see [Developer Pre-Requisites](ikasaneip/developer/docs/DeveloperPreRequisites.md)).
 
-The Maven build lives under `ikasaneip/`. To build and run the tests as CI does (see [.travis.yml](.travis.yml)):
+The Maven build lives under `ikasaneip/`. To build and run the tests as CI does (see [build.yml](.github/workflows/build.yml)):
 
 ```bash
 mvn --file ikasaneip/pom.xml --settings .settings.xml clean install -Pci

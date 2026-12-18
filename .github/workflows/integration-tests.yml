@@ -1,4 +1,4 @@
-# Integration tests that run outside the main Travis build (see .travis.yml for the build, tests and deploy).
+# Integration tests that run outside the main build (see build.yml for the build, CI tests and deploy).
 #  - Console Browser Tests: the web console's Playwright tests (see ikasaneip/webconsole/ui-tests/README.md)
 #  - Archetype Integration Tests: generate a project from each Maven archetype and build it
 #    (see ikasaneip/developer/mvn-archetype/Readme.md)
@@ -20,7 +20,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MAVEN_VERSION: 3.9.16
   JAVA_VERSION: '26'
 
 jobs:
@@ -31,25 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
+      - uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-
-      - name: Cache Maven ${{ env.MAVEN_VERSION }}
-        id: maven-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
-          key: apache-maven-${{ env.MAVEN_VERSION }}
-
-      - name: Install Maven ${{ env.MAVEN_VERSION }}
-        if: steps.maven-cache.outputs.cache-hit != 'true'
-        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
-
-      - name: Put Maven on the PATH
-        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
       # Chromium is keyed on the Playwright version, so it is downloaded again only when Playwright is upgraded.
       - name: Read the Playwright version
@@ -87,25 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
+      - uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-
-      - name: Cache Maven ${{ env.MAVEN_VERSION }}
-        id: maven-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
-          key: apache-maven-${{ env.MAVEN_VERSION }}
-
-      - name: Install Maven ${{ env.MAVEN_VERSION }}
-        if: steps.maven-cache.outputs.cache-hit != 'true'
-        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
-
-      - name: Put Maven on the PATH
-        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
       # ci must be named with archetype-it, as -P switches off the activeByDefault profiles that declare the modules.
       - name: Install the modules the archetypes need
@@ -129,25 +96,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
+      - uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
-
-      - name: Cache Maven ${{ env.MAVEN_VERSION }}
-        id: maven-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/apache-maven-${{ env.MAVEN_VERSION }}
-          key: apache-maven-${{ env.MAVEN_VERSION }}
-
-      - name: Install Maven ${{ env.MAVEN_VERSION }}
-        if: steps.maven-cache.outputs.cache-hit != 'true'
-        run: curl -fsSL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz | tar zxf - -C "$HOME"
-
-      - name: Put Maven on the PATH
-        run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
       # The samples use modules from across the build, so install the whole ci build without its tests.
       - name: Install the Ikasan modules
