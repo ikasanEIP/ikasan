@@ -223,6 +223,201 @@ public class ModulesPageTest
         assertThat(page.locator(".breadcrumbs")).containsText("Modules");
     }
 
+    // ---- acting on several flows ----
+
+    private static final String RESUBMISSION_FLOW = RESUBMISSION_FLOW_NAME;
+
+    private static Locator flowRow(Page page, String flowName)
+    {
+        return page.locator("#flows tbody tr", new Page.LocatorOptions()
+            .setHas(page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(flowName).setExact(true))));
+    }
+
+    private static Locator selectBox(Page page, String flowName)
+    {
+        return page.getByLabel("Select " + flowName, EXACT_PAGE);
+    }
+
+    private static final Page.GetByLabelOptions EXACT_PAGE = new Page.GetByLabelOptions().setExact(true);
+
+    private static Locator groupToolbar(Page page)
+    {
+        return page.locator("#flow-group");
+    }
+
+    /** Sends a request through the console's own API module, to put the shared test module back as it was. */
+    private static void restore(Page page, String path, String body)
+    {
+        page.evaluate("async () => { const api = await import('./assets/js/api.js'); "
+            + "await api.put('" + path + "', " + body + "); }");
+    }
+
+    private static void stop(Page page, String flowName)
+    {
+        restore(page, "rest/moduleControl", "{ moduleName: '" + MODULE_NAME + "', flowName: '" + flowName
+            + "', action: 'stop' }");
+    }
+
+    private static void manual(Page page, String flowName)
+    {
+        restore(page, "rest/moduleControl/startupMode", "{ moduleName: '" + MODULE_NAME + "', flowName: '" + flowName
+            + "', startupType: 'MANUAL', comment: '' }");
+    }
+
+    @Test
+    public void read_console_user_cannot_select_flows()
+    {
+        Page page = open(VIEWER, "");
+        assertThat(page.locator("#flows input[type=checkbox]")).hasCount(0);
+        assertThat(groupToolbar(page)).hasCount(0);
+    }
+
+    @Test
+    public void write_console_user_selects_some_or_all_flows()
+    {
+        Page page = open(OPERATOR, "");
+        Locator all = page.getByLabel("Select all flows", EXACT_PAGE);
+        assertThat(page.locator("#flows th").nth(1)).hasText("Flow");
+        assertThat(groupToolbar(page)).isHidden();
+
+        selectBox(page, FLOW).check();
+        selectBox(page, ORDER_FLOW).check();
+        assertThat(groupToolbar(page)).isVisible();
+        assertThat(page.locator("#flow-group-count")).hasText("2 of 3 flows selected");
+        assertThat(flowRow(page, FLOW)).hasClass(Pattern.compile("table-active"));
+        assertFalse(all.isChecked());
+        assertEquals(Boolean.TRUE, all.evaluate("box => box.indeterminate"));
+        assertThat(button(groupToolbar(page), "Start")).isEnabled();
+        assertThat(button(groupToolbar(page), "Pause")).isDisabled();
+
+        all.check();
+        assertThat(page.locator("#flow-group-count")).hasText("3 of 3 flows selected");
+        assertThat(selectBox(page, RESUBMISSION_FLOW)).isChecked();
+        assertEquals(Boolean.FALSE, all.evaluate("box => box.indeterminate"));
+        // the resubmission flow is running, so it can be paused
+        assertThat(button(groupToolbar(page), "Pause")).isEnabled();
+
+        all.uncheck();
+        assertThat(page.locator("#flows input.flow-select:checked")).hasCount(0);
+        assertThat(groupToolbar(page)).isHidden();
+    }
+
+    @Test
+    public void write_console_user_starts_and_stops_several_flows_together()
+    {
+        Page page = open(OPERATOR, "");
+        try
+        {
+            selectBox(page, FLOW).check();
+            selectBox(page, ORDER_FLOW).check();
+            button(groupToolbar(page), "Start").click();
+            reloadedWith(page, "2 flows started: " + FLOW + ", " + ORDER_FLOW + ".");
+            assertThat(flowRow(page, FLOW).locator(".state")).hasText("running");
+            assertThat(flowRow(page, ORDER_FLOW).locator(".state")).hasText("running");
+            // the flows stay selected after the reload, so the next action can follow
+            assertThat(selectBox(page, FLOW)).isChecked();
+            assertThat(selectBox(page, ORDER_FLOW)).isChecked();
+            assertThat(selectBox(page, RESUBMISSION_FLOW)).not().isChecked();
+
+            // stopping asks nothing first
+            button(groupToolbar(page), "Stop").click();
+            reloadedWith(page, "2 flows stopped: " + FLOW + ", " + ORDER_FLOW + ".");
+            assertThat(flowRow(page, FLOW).locator(".state")).hasText("stopped");
+            assertThat(flowRow(page, ORDER_FLOW).locator(".state")).hasText("stopped");
+            assertThat(flowRow(page, RESUBMISSION_FLOW).locator(".state")).hasText("running");
+        }
+        finally
+        {
+            stop(page, FLOW);
+            stop(page, ORDER_FLOW);
+        }
+    }
+
+    @Test
+    public void group_action_skips_flows_whose_state_does_not_allow_it()
+    {
+        Page page = open(OPERATOR, "");
+        try
+        {
+            selectBox(page, FLOW).check();
+            selectBox(page, RESUBMISSION_FLOW).check();
+            assertThat(button(groupToolbar(page), "Start")).hasAttribute("title", "Start 1 of the 2 selected flows.");
+            button(groupToolbar(page), "Start").click();
+            reloadedWith(page, "1 flow started: " + FLOW + ". Skipped 1, whose state does not allow it: "
+                + RESUBMISSION_FLOW + " (running).");
+            assertThat(flowRow(page, FLOW).locator(".state")).hasText("running");
+            assertThat(flowRow(page, RESUBMISSION_FLOW).locator(".state")).hasText("running");
+            assertThat(page.locator("#error-banner")).isHidden();
+        }
+        finally
+        {
+            stop(page, FLOW);
+        }
+    }
+
+    @Test
+    public void write_console_user_sets_the_startup_type_of_several_flows()
+    {
+        Page page = open(OPERATOR, "");
+        try
+        {
+            selectBox(page, FLOW).check();
+            selectBox(page, ORDER_FLOW).check();
+            page.locator("#group-startup-type").selectOption("AUTOMATIC");
+            button(groupToolbar(page), "Set startup type").click();
+            reloadedWith(page, "Startup type set to automatic on 2 flows: " + FLOW + ", " + ORDER_FLOW + ".");
+            assertThat(flowRow(page, FLOW)).containsText("automatic");
+            assertThat(flowRow(page, ORDER_FLOW)).containsText("automatic");
+            assertThat(flowRow(page, RESUBMISSION_FLOW)).containsText("manual");
+        }
+        finally
+        {
+            manual(page, FLOW);
+            manual(page, ORDER_FLOW);
+        }
+    }
+
+    @Test
+    public void disabling_several_flows_needs_a_comment_and_asks_first()
+    {
+        Page page = open(OPERATOR, "");
+        try
+        {
+            selectBox(page, FLOW).check();
+            selectBox(page, ORDER_FLOW).check();
+            page.locator("#group-startup-type").selectOption("DISABLED");
+            assertThat(button(groupToolbar(page), "Set startup type")).isDisabled();
+            assertThat(page.locator("#group-startup-hint")).containsText("Give a comment");
+
+            page.locator("#group-startup-comment").fill("Off for the browser test");
+            assertThat(button(groupToolbar(page), "Set startup type")).isEnabled();
+
+            // cancelling changes nothing
+            String[] question = new String[1];
+            page.onceDialog(dialog -> { question[0] = dialog.message(); dialog.dismiss(); });
+            button(groupToolbar(page), "Set startup type").click();
+            assertThat(page.locator("#flash-banner")).isHidden();
+            assertEquals("Disable 2 flows? They cannot be started until their startup type is changed.", question[0]);
+            assertThat(flowRow(page, FLOW)).containsText("manual");
+
+            page.onceDialog(dialog -> dialog.accept());
+            button(groupToolbar(page), "Set startup type").click();
+            reloadedWith(page, "Startup type set to disabled on 2 flows: " + FLOW + ", " + ORDER_FLOW + ".");
+            assertThat(flowRow(page, FLOW)).containsText("disabled");
+            assertThat(flowRow(page, ORDER_FLOW)).containsText("disabled");
+
+            page.navigate(browser.module().url("modules?flow=" + encode(ORDER_FLOW)));
+            waitUntilLoaded(page);
+            expand(page, "Startup type");
+            assertThat(page.locator("#startup-comment")).hasValue("Off for the browser test");
+        }
+        finally
+        {
+            manual(page, FLOW);
+            manual(page, ORDER_FLOW);
+        }
+    }
+
     // ---- flow view ----
 
     @Test

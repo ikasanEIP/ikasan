@@ -89,6 +89,22 @@ details.fold > summary .summary-value { margin-left: auto; font-weight: 400; col
 .data-table td.empty { color: var(--bs-secondary-color); }
 .data-table .state, .data-table .btn, .data-table code, .nowrap { white-space: nowrap; }
 
+/* Modules and Exclusions pages: ticking rows and acting on them together */
+.data-table.selectable th:first-child, .data-table.selectable td:first-child { width: 2.25rem; }
+.data-table.selectable .form-check-input { margin-top: 0; }
+.flow-group, .selection-bar { padding: 0.5rem 0.75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
+.flow-group[hidden], .selection-bar[hidden] { display: none !important; }
+.flow-group #flow-group-count { align-self: center; }
+.flow-group .group-startup .form-select { width: auto; }
+.flow-group .group-startup .form-control { width: 16rem; max-width: 100%; }
+.flow-group .group-startup .form-text { flex-basis: 100%; }
+
+/* A question asked in a modal dialog, such as what to do after one of several resubmissions failed */
+.failure-dialog { max-width: 34rem; width: calc(100% - 2rem); padding: 1.25rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); color: var(--bs-body-color); }
+.failure-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+.failure-dialog h2 { font-size: 1.125rem; margin-bottom: 0.75rem; }
+.failure-dialog .failure-reason { padding: 0.5rem 0.75rem; border-left: 3px solid var(--bs-danger); background: var(--bs-danger-bg-subtle); overflow-wrap: anywhere; }
+
 .state { font-weight: 500; }
 
 .flow-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
