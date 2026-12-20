@@ -157,7 +157,7 @@ public class SystemEventsPageTest
     public void a_change_made_in_the_console_is_recorded_with_the_user()
     {
         Page page = browser.login(OPERATOR);
-        page.navigate(browser.module().url("modules?flow=" + encode(FLOW_NAME) + "&element=" + encode("Dev Null Producer")));
+        page.navigate(browser.module().url("flows?flow=" + encode(FLOW_NAME) + "&element=" + encode("Dev Null Producer")));
         waitUntilLoaded(page);
         page.onDialog(dialog -> dialog.accept());
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Add wiretap before")).click();

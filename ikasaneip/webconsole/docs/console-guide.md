@@ -14,7 +14,7 @@ To upgrade from that console, see the [upgrade notes](../../../UpgradePath.md).
 
 1. [Opening the console](#1-opening-the-console)
 2. [Users and what they can do](#2-users-and-what-they-can-do)
-3. [Modules page](#3-modules-page)
+3. [Flows page](#3-flows-page)
 4. [Flow page](#4-flow-page)
 5. [Component page](#5-component-page)
 6. [Wiretap events](#6-wiretap-events)
@@ -35,7 +35,7 @@ The console is at the root of the module's context path. For a module with
 http://foo:8080/my-module/
 ```
 
-You are asked to log in, then taken to the [Modules page](#3-modules-page).
+You are asked to log in, then taken to the [Flows page](#3-flows-page).
 
 ![Login page](images/console-login.png)
 
@@ -43,9 +43,10 @@ The console's addresses, below the context path:
 
 | Address | Page |
 |---|---|
-| `/` | Opens `/modules` |
+| `/` | Opens `/flows` |
 | `/login` | Login page |
-| `/modules` | The module and its flows; `?flow=` shows a flow, `?flow=&element=` one of its components |
+| `/flows` | The module and its flows; `?flow=` shows a flow, `?flow=&element=` one of its components |
+| `/modules` | The Flows page's address until Ikasan 5.2.1: opens `/flows` with the same query |
 | `/wiretap` | Wiretap event search; `?event=` shows one event |
 | `/errors` | Error search; `?error=` shows one error |
 | `/exclusions` | Exclusion search; `?exclusion=` shows one exclusion. `?tab=actioned` searches what was resubmitted or ignored, and `?tab=actioned&exclusion=` shows one of those |
@@ -79,11 +80,11 @@ A user who can log in but has none of these authorities sees a **No access** mes
 
 The [REST API readme](../../rest/rest-module/readme.md#authorisation-levels) lists the level of every endpoint.
 
-## 3. Modules page
+## 3. Flows page
 
-**Modules** shows the module and its flows. This is the page you land on after logging in.
+**Flows** shows the module and its flows. This is the page you land on after logging in.
 
-![Modules page](images/console-modules.png)
+![Flows page](images/console-flows.png)
 
 - **Module:** its name, description and version. Admin-level users also see whether the module is activated, with a
   button to activate or deactivate it. Deactivating asks you to confirm first; the module's flows stop until it is
@@ -131,8 +132,9 @@ with another, for example set the startup type of a group of flows and then star
 
 ## 4. Flow page
 
-Opened from a flow's name. It shows the flow's state, when it entered that state, its actions, its startup type,
-its components and its own configuration.
+Opened from a flow's name. Its heading shows, on one line, the flow's name, its state, since when it has been in that
+state and, for write-level users, the buttons for the actions the state allows. Below are its description, startup
+type, components and its own configuration.
 
 ![Flow page](images/console-flow.png)
 
@@ -159,6 +161,7 @@ Opened from a component's name on the Flow page.
 From the top:
 
 - **Where it sits:** its step in the flow, its implementation class, the components before and after it, and its wiretap triggers.
+- **Wiretap triggers** (see below).
 - **Invoker configuration:** how the flow calls the component. Every component has one:
   - `captureMetrics` records timings for each event;
   - `snapEvent` copies the event before the call, so the event is not changed if the call fails;
@@ -166,7 +169,6 @@ From the top:
     only when the flow starts.
 - **Component configuration:** shown only for components that have their own configuration (the developer made them
   a `ConfiguredResource`).
-- **Wiretap triggers** (see below).
 
 ### Configuration
 
@@ -263,7 +265,7 @@ Select an error's time to open it.
 ![Error](images/console-error.png)
 
 The error page shows the message, the exception, the flow and component (linked to their pages under
-[Modules](#3-modules-page)), when it happened and when it expires, the action, the event's id, and whether and when it
+[Flows](#3-flows-page)), when it happened and when it expires, the action, the event's id, and whether and when it
 was harvested. **Stack trace** opens the full stack trace. **Event** shows the event as it was when the error happened,
 indented for reading as on the wiretap event page, or says that no event was recorded.
 

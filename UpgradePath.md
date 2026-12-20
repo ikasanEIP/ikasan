@@ -1,11 +1,19 @@
 ![Problem Domain](ikasaneip/developer/docs/quickstart-images/Ikasan-title-transparent.png)
 # Upgrade Path
 
-> **Note:** This page covers the payload size limit for wiretap and message history (IKASAN-2849), the payload size
-> limit for errors (IKASAN-2722), the console's errors and exclusions pages (IKASAN-2843), the replacement of the web
-> console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
+> **Note:** This page covers the console's Modules page renamed Flows (IKASAN-2854), the payload size limit for
+> wiretap and message history (IKASAN-2849), the payload size limit for errors (IKASAN-2722), the console's errors and
+> exclusions pages (IKASAN-2843), the replacement of the web console (IKASAN-2840) and the upgrade from 3.2.0 to 3.3.0.
 > Upgrade notes for the other releases (3.3.x through 5.1.x) have not been written yet.
 > Until they are, use the git history and release tags (`ikasaneip-x.y.z`) to identify changes between versions.
+
+## Console Modules page renamed Flows (IKASAN-2854)
+
+The console's Modules page, which lists the module's flows, is now called **Flows** and is at `/flows`. The old
+address, `/modules`, redirects to it with the same query, so links such as `/modules?flow=…&element=…` still open the
+same flow or component. After login, and at the module's root, the console now opens `/flows`. No REST endpoint
+changes. A module with its own copy of the console's security settings must list `/flows`, and should let a logged-in
+user reach `/modules` so that the redirect works; `WebSecurityConfig` in `ikasan-rest-module` does both.
 
 ## Payload size limit for wiretap and message history (IKASAN-2849)
 
@@ -169,9 +177,9 @@ the old console's addresses, on Ikasan's JSP support, or on calling the REST API
 ### Addresses
 | Old address | Now |
 |---|---|
-| `/`, `/home.htm` | redirect to `/modules` |
+| `/`, `/home.htm` | redirect to `/flows` |
 | `/login.jsp` | redirects to `/login`, the new login page |
-| `/modules/*.htm` (module, flow, flow element, startup control, triggers, configuration) | `/modules`, `/modules?flow=…`, `/modules?flow=…&element=…` |
+| `/modules/*.htm` (module, flow, flow element, startup control, triggers, configuration) | `/flows`, `/flows?flow=…`, `/flows?flow=…&element=…` |
 | `/events/*.htm` (wiretap search, results, event, pretty payload) | `/wiretap`, `/wiretap?event=…` |
 | `/admin/systemEvents/*.htm` | `/system-events` |
 | `/admin/viewScheduler.htm`, `/admin/schedulerStandby.htm`, `/admin/schedulerResume.htm` | `/scheduler` |
@@ -185,7 +193,7 @@ Login and logout:
 - The login form posts to `/j_spring_security_check` (with `j_username` and `j_password`) and logout is a POST to
   `/j_spring_security_logout`, as before. The login now needs the CSRF token, like the logout already did; the login
   page includes it. A custom login page must send the `_csrf` field too.
-- After login the user goes to `/modules`. A failed login goes to `/login?error`, a logout to `/login?logout`.
+- After login the user goes to `/flows`. A failed login goes to `/login?error`, a logout to `/login?logout`.
 - `/css/**`, `/images/**` and `/js/**` were reachable without logging in. They are gone, and if a module serves its own
   files there, they now need a login. Add them to `ikasan.additional.unsecured.endpoint` to keep them open.
 

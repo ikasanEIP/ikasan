@@ -83,8 +83,9 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
  * Its login page, {@value #LOGIN_PAGE}, is the module's login page; a login goes to {@value #CONSOLE_HOME}, and a
  * failed login and a logout return to the login page.
  * <p>
- * The addresses of the JSP console that it replaced, {@value #OLD_HOME} and {@value #OLD_LOGIN_PAGE}, are redirected
- * to the console by the console itself; here they only need the right access.
+ * The addresses of the JSP console that it replaced, {@value #OLD_HOME} and {@value #OLD_LOGIN_PAGE}, and the Flows
+ * page's old address, {@value #OLD_FLOWS_PAGE}, are redirected to the console by the console itself; here they only
+ * need the right access.
  */
 @Configuration
 @EnableWebSecurity
@@ -98,9 +99,9 @@ public class WebSecurityConfig {
      * The console's pages: the root, which redirects to {@value #CONSOLE_HOME}, and one address per page. They must
      * match {@code org.ikasan.web.console.ConsolePage.PAGES}; the browser tests check every page against this chain.
      */
-    static final String[] CONSOLE_PAGES = { "/", "/modules", "/wiretap", "/errors", "/exclusions", "/system-events", "/scheduler" };
+    static final String[] CONSOLE_PAGES = { "/", "/flows", "/wiretap", "/errors", "/exclusions", "/system-events", "/scheduler" };
 
-    static final String CONSOLE_HOME = "/modules";
+    static final String CONSOLE_HOME = "/flows";
 
     static final String LOGIN_PAGE = "/login";
 
@@ -109,6 +110,9 @@ public class WebSecurityConfig {
     static final String OLD_HOME = "/home.htm";
 
     static final String OLD_LOGIN_PAGE = "/login.jsp";
+
+    /** The console's Flows page was at this address until Ikasan 5.2.1. The console redirects it to the Flows page. */
+    static final String OLD_FLOWS_PAGE = "/modules";
 
     static final String CONTENT_SECURITY_POLICY = "Content-Security-Policy";
 
@@ -148,7 +152,7 @@ public class WebSecurityConfig {
                     .permitAll()
                     .requestMatchers(CONSOLE_PAGES)
                     .authenticated()
-                    .requestMatchers(OLD_HOME)
+                    .requestMatchers(OLD_HOME, OLD_FLOWS_PAGE)
                     .authenticated()
                     .requestMatchers("/admin/**")
                     .hasAnyAuthority("ALL", "WebServiceAdmin", "WriteBlueConsole")

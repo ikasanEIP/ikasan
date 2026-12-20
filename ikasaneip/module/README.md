@@ -259,7 +259,7 @@ The module logs what it does at start. Look for these messages from `BulkStartup
 | `!! Deleting all log triggers on module [<module>] !!` | WARN |
 
 The result is also shown in the console: each flow's startup type is on the
-[Modules page](../webconsole/docs/console-guide.md#3-modules-page), and each component's triggers are on its
+[Flows page](../webconsole/docs/console-guide.md#3-flows-page), and each component's triggers are on its
 [Component page](../webconsole/docs/console-guide.md#wiretap-triggers).
 
 This feature was added in Ikasan 3.3.0 (IKASAN-2136). Log triggers were added in Ikasan 5.2.1 (IKASAN-2858).

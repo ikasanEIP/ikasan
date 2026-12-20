@@ -1,5 +1,5 @@
 /*
- * The Modules page: the module and its flows, one flow and its components, or one component, chosen by the query string
+ * The Flows page: the module and its flows, one flow and its components, or one component, chosen by the query string
  * (?flow=..., ?flow=...&element=...). Everything comes from the REST API:
  *   GET  rest/metadata/module/{module}                     flows, elements, transitions, startup types
  *   GET  rest/moduleControl/{module}                       flow states and when each flow entered its state
@@ -165,6 +165,21 @@ function stateSince(timestamp) {
 async function loadTriggers() {
     const triggers = await get('rest/wiretap/triggers');
     return Array.isArray(triggers) ? triggers : [];
+}
+
+/**
+ * The flow's heading on one line: its name, its state, since when it has been in that state and, for write-level
+ * users, the buttons that change the state, at the right. It wraps on narrow screens.
+ */
+function flowHeader(flow, state, since, canWrite, user) {
+    return [
+        h('h2', {}, flow.name),
+        stateLabel(state),
+        since != null
+            ? h('span', { class: 'state-change text-body-secondary small' }, 'since ', stateSince(since))
+            : null,
+        canWrite ? h('div', { class: 'ms-auto' }, flowActions(flow.name, state, canWrite, user)) : null
+    ];
 }
 
 function flowActions(flowName, state, canWrite, user) {
@@ -415,7 +430,7 @@ async function flowView(user) {
     const [{ metadata, states, changes }, triggers] = await Promise.all([loadModule(), loadTriggers()]);
     const flow = metadata.flows.find((candidate) => candidate.name === selectedFlow);
     if (!flow) {
-        return [breadcrumbs(['Modules', pageLink()], [selectedFlow]),
+        return [breadcrumbs(['Flows', pageLink()], [selectedFlow]),
             h('p', { class: 'alert alert-warning banner banner-warning' }, `There is no flow called ${selectedFlow}.`)];
     }
     const state = states.get(flow.name);
@@ -432,16 +447,9 @@ async function flowView(user) {
         element.configurable ? 'yes' : 'no'
     ]);
     return [
-        breadcrumbs(['Modules', pageLink()], [flow.name]),
-        card({ label: 'Flow', title: flow.name, headerExtra: stateLabel(state) },
-            flow.description ? h('p', { class: 'text-body-secondary' }, flow.description) : null,
-            changes.get(flow.name) != null
-                ? h('p', { class: 'state-change text-body-secondary' }, 'In this state since ',
-                    stateSince(changes.get(flow.name)), '.')
-                : null,
-            flowActions(flow.name, state, canWrite, user)
-                || h('p', { class: 'mb-0 text-body-secondary' }, `Starts ${startupType === 'automatic'
-                    ? 'automatically with the module' : startupType === 'disabled' ? 'never: it is disabled' : 'when a user starts it'}.`)),
+        breadcrumbs(['Flows', pageLink()], [flow.name]),
+        card({ label: 'Flow', headerContent: flowHeader(flow, state, changes.get(flow.name), canWrite, user) },
+            flow.description ? h('p', { class: 'flow-description text-body-secondary mb-0' }, flow.description) : null),
         startupSection,
         card({ label: 'Components', title: 'Components' },
             h('p', { class: 'note text-body-secondary small' }, 'In the order events pass through them, starting with the '
@@ -524,14 +532,14 @@ async function elementView(user) {
     const flow = metadata.flows.find((candidate) => candidate.name === selectedFlow);
     const element = flow && flow.flowElements.find((candidate) => candidate.componentName === selectedElement);
     if (!element) {
-        return [breadcrumbs(['Modules', pageLink()], [selectedFlow, pageLink(selectedFlow)], [selectedElement]),
+        return [breadcrumbs(['Flows', pageLink()], [selectedFlow, pageLink(selectedFlow)], [selectedElement]),
             h('p', { class: 'alert alert-warning banner banner-warning' },
                 `There is no component called ${selectedElement} in this flow.`)];
     }
     const componentPath = `rest/configuration/${segment(moduleName)}/${segment(flow.name)}/${segment(element.componentName)}`;
     const mine = triggersOn(triggers, flow.name, element.componentName);
     return [
-        breadcrumbs(['Modules', pageLink()], [flow.name, pageLink(flow.name)], [element.componentName]),
+        breadcrumbs(['Flows', pageLink()], [flow.name, pageLink(flow.name)], [element.componentName]),
         card({ label: 'Component', title: element.componentName,
             headerExtra: h('span', { class: 'badge text-bg-light border' }, simpleName(element.componentType)) },
             h('div', { class: 'row g-3' },
@@ -550,6 +558,7 @@ async function elementView(user) {
                         ? h('a', { href: '#wiretap-triggers', class: 'text-decoration-none' }, triggerBadges(mine))
                         : h('span', { class: 'text-body-secondary' }, 'none')]
                 ])))),
+        triggerPanel(flow, element, mine, canWrite),
         configurationSection('Invoker configuration', `${componentPath}/invoker`, canWrite, {
             folded: true,
             note: 'How the flow calls this component. Every component has one, whether or not it has a configuration of its own.'
@@ -557,8 +566,7 @@ async function elementView(user) {
         element.configurable
             ? configurationSection('Component configuration', componentPath, canWrite)
             : card({ label: 'Component configuration', title: 'Component configuration' },
-                h('p', { class: 'note text-body-secondary mb-0' }, 'This component has no configuration of its own.')),
-        triggerPanel(flow, element, mine, canWrite)
+                h('p', { class: 'note text-body-secondary mb-0' }, 'This component has no configuration of its own.'))
     ];
 }
 

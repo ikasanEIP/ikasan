@@ -89,7 +89,7 @@ details.fold > summary .summary-value { margin-left: auto; font-weight: 400; col
 .data-table td.empty { color: var(--bs-secondary-color); }
 .data-table .state, .data-table .btn, .data-table code, .nowrap { white-space: nowrap; }
 
-/* Modules and Exclusions pages: ticking rows and acting on them together */
+/* Flows and Exclusions pages: ticking rows and acting on them together */
 .data-table.selectable th:first-child, .data-table.selectable td:first-child { width: 2.25rem; }
 .data-table.selectable .form-check-input { margin-top: 0; }
 .flow-group, .selection-bar { padding: 0.5rem 0.75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }

@@ -98,13 +98,13 @@ function errorLink(uri) {
     return linkTo(next);
 }
 
-/** A link to a flow, or one of its components, on the Modules page. */
+/** A link to a flow, or one of its components, on the Flows page. */
 function modulesLink(flow, component, text) {
     const query = new URLSearchParams({ flow });
     if (component) {
         query.set('element', component);
     }
-    return h('a', { href: `modules?${query}` }, text);
+    return h('a', { href: `flows?${query}` }, text);
 }
 
 function shortMessage(message) {

@@ -244,20 +244,20 @@ public class ErrorsPageTest
     }
 
     @Test
-    public void flow_and_component_link_to_the_modules_page()
+    public void flow_and_component_link_to_the_flows_page()
     {
         String uri = report(TestError.of("Dev Null Producer", "producer failed " + component, null));
         Page page = openError(VIEWER, uri);
         section(page, "Error").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Dev Null Producer")).click();
         waitUntilLoaded(page);
-        assertTrue(page.url(), page.url().endsWith("/modules?flow=Scheduled+Flow&element=Dev+Null+Producer"));
+        assertTrue(page.url(), page.url().endsWith("/flows?flow=Scheduled+Flow&element=Dev+Null+Producer"));
         assertThat(page.locator("#page-body")).containsText("Dev Null Producer");
 
         page.goBack();
         waitUntilLoaded(page);
         section(page, "Error").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(FLOW_NAME)).click();
         waitUntilLoaded(page);
-        assertTrue(page.url(), page.url().endsWith("/modules?flow=Scheduled+Flow"));
+        assertTrue(page.url(), page.url().endsWith("/flows?flow=Scheduled+Flow"));
     }
 
     @Test

@@ -63,7 +63,7 @@ public class ConsoleShellTest
 {
     /** The console's pages, then the link to the REST API's Swagger UI page. */
     private static final List<String> ALL_PAGES =
-        List.of("Modules", "Wiretap events", "Errors", "Exclusions", "System events", "Scheduler", "REST API");
+        List.of("Flows", "Wiretap events", "Errors", "Exclusions", "System events", "Scheduler", "REST API");
 
     @Rule
     public ConsoleBrowser browser = new ConsoleBrowser();
@@ -78,7 +78,7 @@ public class ConsoleShellTest
     @Test
     public void anonymous_user_is_sent_to_the_login_page()
     {
-        for (String address : List.of("", "modules", "wiretap", "errors", "exclusions", "system-events", "scheduler"))
+        for (String address : List.of("", "flows", "modules", "wiretap", "errors", "exclusions", "system-events", "scheduler"))
         {
             Page page = browser.open(address);
             assertTrue(address + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));
@@ -100,8 +100,17 @@ public class ConsoleShellTest
         for (String oldAddress : List.of("", "home.htm"))
         {
             Page page = browser.open(oldAddress);
-            assertTrue(oldAddress + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/modules"));
+            assertTrue(oldAddress + " -> " + page.url(), page.url().endsWith(CONTEXT_PATH + "/flows"));
         }
+    }
+
+    @Test
+    public void old_modules_page_address_opens_the_same_flow_or_component_on_the_flows_page()
+    {
+        browser.login(VIEWER);
+        Page page = browser.open("modules?flow=Scheduled+Flow&element=Dev+Null+Producer");
+        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/flows?flow=Scheduled+Flow&element=Dev+Null+Producer"));
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Flows");
     }
 
     @Test
@@ -114,14 +123,14 @@ public class ConsoleShellTest
     }
 
     @Test
-    public void user_logs_in_to_the_modules_page_and_sees_name_and_module()
+    public void user_logs_in_to_the_flows_page_and_sees_name_and_module()
     {
         Page page = browser.login(ADMIN);
-        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/modules"));
+        assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/flows"));
         assertThat(page.locator("#user-name")).hasText("admin");
         assertThat(page.locator(".brand .module-name")).hasText(MODULE_NAME);
-        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Modules"))).isVisible();
-        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Modules");
+        assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Flows").setLevel(1))).isVisible();
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Flows");
     }
 
     @Test
@@ -133,7 +142,7 @@ public class ConsoleShellTest
         swagger.waitForLoadState();
         assertTrue(swagger.url(), swagger.url().contains(CONTEXT_PATH + "/swagger-ui/"));
         assertThat(swagger.locator(".swagger-ui").first()).isVisible();
-        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Modules");
+        assertThat(page.locator(".console-nav a[aria-current=page]")).hasText("Flows");
     }
 
     @Test
@@ -152,7 +161,7 @@ public class ConsoleShellTest
         page.waitForURL("**/login?logout");
         assertThat(page.locator("#logged-out")).isVisible();
 
-        browser.open("modules");
+        browser.open("flows");
         assertTrue(page.url(), page.url().endsWith(CONTEXT_PATH + "/login"));
     }
 

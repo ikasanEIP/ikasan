@@ -126,7 +126,7 @@ public class ConsoleControllerTest
     @Test
     public void pages_carry_context_path_and_csrf_token_for_the_scripts()
     {
-        String html = renderUnchecked("/modules");
+        String html = renderUnchecked("/flows");
         assertTrue(html, html.contains("<meta name=\"ikasan-context-path\" content=\"/my-module/\">"));
         assertTrue(html, html.contains("<meta name=\"_csrf\" content=\"test-token\">"));
         assertTrue(html, html.contains("<meta name=\"_csrf_header\" content=\"X-CSRF-TOKEN\">"));
@@ -136,7 +136,7 @@ public class ConsoleControllerTest
     @Test
     public void navigation_lists_every_page_hidden_until_the_user_is_known()
     {
-        String html = renderUnchecked("/modules");
+        String html = renderUnchecked("/flows");
         for (ConsolePage page : ConsolePage.PAGES)
         {
             assertTrue(html, html.contains("href=\"/my-module/" + page.id() + "\""));
@@ -148,7 +148,7 @@ public class ConsoleControllerTest
     @Test
     public void navigation_ends_with_a_link_to_the_rest_api_documentation()
     {
-        String html = renderUnchecked("/modules");
+        String html = renderUnchecked("/flows");
         int scheduler = html.indexOf(">Scheduler</a>");
         int restApi = html.indexOf(">REST API</a>");
         assertTrue(html, scheduler > 0 && restApi > scheduler);
@@ -203,15 +203,23 @@ public class ConsoleControllerTest
     }
 
     @Test
-    public void root_opens_the_modules_page() throws Exception
+    public void root_opens_the_flows_page() throws Exception
     {
-        mockMvc.perform(page("/my-module/")).andExpect(redirectedUrl("/my-module/modules"));
+        mockMvc.perform(page("/my-module/")).andExpect(redirectedUrl("/my-module/flows"));
+    }
+
+    @Test
+    public void old_modules_page_address_opens_the_flows_page_with_the_same_query() throws Exception
+    {
+        mockMvc.perform(page("/my-module/modules")).andExpect(redirectedUrl("/my-module/flows"));
+        mockMvc.perform(page("/my-module/modules?flow=Order+Flow&element=File+Consumer"))
+            .andExpect(redirectedUrl("/my-module/flows?flow=Order+Flow&element=File+Consumer"));
     }
 
     @Test
     public void pages_have_no_inline_scripts_or_styles()
     {
-        for (String path : new String[] { "/login", "/modules", "/wiretap" })
+        for (String path : new String[] { "/login", "/flows", "/wiretap" })
         {
             String html = renderUnchecked(path);
             assertFalse(path + ":\n" + html, INLINE_SCRIPT_OR_STYLE.matcher(html).find());
@@ -229,7 +237,7 @@ public class ConsoleControllerTest
     @Test
     public void old_console_addresses_redirect_to_the_console() throws Exception
     {
-        mockMvc.perform(get("/home.htm")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/modules"));
+        mockMvc.perform(get("/home.htm")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/flows"));
         mockMvc.perform(get("/login.jsp")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/modules/viewModule.htm")).andExpect(status().isNotFound());
     }
@@ -238,7 +246,7 @@ public class ConsoleControllerTest
     public void assets_are_served() throws Exception
     {
         for (String asset : new String[] { "js/app.js", "js/api.js", "js/roles.js", "js/user.js", "js/dom.js",
-            "js/configuration.js", "js/actions.js", "js/search.js", "js/payload.js", "js/pages/modules.js", "js/pages/wiretap.js", "js/pages/errors.js", "js/pages/exclusions.js",
+            "js/configuration.js", "js/actions.js", "js/search.js", "js/payload.js", "js/pages/flows.js", "js/pages/wiretap.js", "js/pages/errors.js", "js/pages/exclusions.js",
             "js/pages/system-events.js", "js/pages/scheduler.js", "css/console.css", "img/ikasan.svg" })
         {
             mockMvc.perform(get("/assets/" + asset)).andExpect(status().isOk());
