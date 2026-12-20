@@ -227,7 +227,7 @@ public class WebSecurityConfigTest
     @Test
     public void anonymous_browser_page_request_is_sent_to_console_login() throws Exception
     {
-        for (String page : List.of("/", "/home.htm", "/status/other"))
+        for (String page : List.of("/", "/home.htm", "/modules", "/status/other"))
         {
             mockMvc.perform(get(page).accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
@@ -331,8 +331,9 @@ public class WebSecurityConfigTest
         {
             mockMvc.perform(get(page).session(session)).andExpect(status().isOk());
         }
-        // the old console address only redirects to the console
+        // the old console address and the Flows page's old address only redirect to the console
         mockMvc.perform(get("/home.htm").session(session)).andExpect(status().isOk());
+        mockMvc.perform(get("/modules").session(session)).andExpect(status().isOk());
         // the module's other pages, at the root too, still need a console authority
         mockMvc.perform(get("/modules/other").session(session)).andExpect(status().isForbidden());
         mockMvc.perform(get("/status/other").session(session)).andExpect(status().isForbidden());
@@ -382,7 +383,7 @@ public class WebSecurityConfigTest
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/modules"))
+            .andExpect(redirectedUrl("/flows"))
             .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
@@ -464,7 +465,7 @@ public class WebSecurityConfigTest
         public String post() { return "ok"; }
 
         @GetMapping({ "/public/securityTest", "/status", "/status/other", "/", "/home.htm", "/login.jsp",
-            "/modules", "/wiretap", "/errors", "/exclusions", "/system-events", "/scheduler", "/modules/other", "/login", "/assets/js/app.js" })
+            "/flows", "/modules", "/wiretap", "/errors", "/exclusions", "/system-events", "/scheduler", "/modules/other", "/login", "/assets/js/app.js" })
         @ResponseBody
         public String get() { return "ok"; }
     }

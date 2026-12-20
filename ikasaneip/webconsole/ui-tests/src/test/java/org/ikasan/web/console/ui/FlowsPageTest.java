@@ -55,10 +55,10 @@ import static org.ikasan.web.console.ui.ConsoleTestModule.*;
 import static org.junit.Assert.*;
 
 /**
- * The Modules page: flows and their state, flow control, startup type, configuration and wiretap triggers, for each
+ * The Flows page: flows and their state, flow control, startup type, configuration and wiretap triggers, for each
  * role. The test module is shared by all tests, so a test that changes something puts it back.
  */
-public class ModulesPageTest
+public class FlowsPageTest
 {
     private static final String FLOW = "Scheduled Flow";
 
@@ -78,7 +78,7 @@ public class ModulesPageTest
     private Page open(TestUser user, String query)
     {
         Page page = browser.login(user);
-        page.navigate(browser.module().url("modules" + query));
+        page.navigate(browser.module().url("flows" + query));
         page.waitForSelector("#page-body[data-loaded=true]");
         return page;
     }
@@ -158,8 +158,27 @@ public class ModulesPageTest
     public void flow_shows_when_it_entered_its_state()
     {
         Page page = openFlow(VIEWER);
-        assertThat(section(page, "Flow").locator(".state-change")).containsText("In this state since");
-        assertThat(section(page, "Flow").locator("time.state-since")).hasText(TIME);
+        assertThat(section(page, "Flow").locator(".card-header .state-change")).containsText("since");
+        assertThat(section(page, "Flow").locator(".card-header time.state-since")).hasText(TIME);
+    }
+
+    @Test
+    public void flow_name_state_since_and_buttons_share_one_line()
+    {
+        Page page = openFlow(OPERATOR);
+        Locator header = section(page, "Flow").locator(".card-header");
+        assertThat(header.locator("h2")).hasText(FLOW);
+        assertThat(header.locator(".state")).hasText("stopped");
+        assertThat(header.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Start").setExact(true)))
+            .isVisible();
+        double top = header.locator("h2").boundingBox().y;
+        double bottom = top + header.locator("h2").boundingBox().height;
+        for (Locator part : List.of(header.locator(".state"), header.locator("time.state-since"),
+            header.locator("button").first()))
+        {
+            double middle = part.boundingBox().y + part.boundingBox().height / 2;
+            assertTrue("not on the heading's line", middle > top && middle < bottom);
+        }
     }
 
     @Test
@@ -220,7 +239,7 @@ public class ModulesPageTest
         flowRow(page).getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(FLOW)).click();
         waitUntilLoaded(page);
         assertThat(section(page, "Flow")).containsText(FLOW);
-        assertThat(page.locator(".breadcrumbs")).containsText("Modules");
+        assertThat(page.locator(".breadcrumbs")).containsText("Flows");
     }
 
     // ---- acting on several flows ----
@@ -406,7 +425,7 @@ public class ModulesPageTest
             assertThat(flowRow(page, FLOW)).containsText("disabled");
             assertThat(flowRow(page, ORDER_FLOW)).containsText("disabled");
 
-            page.navigate(browser.module().url("modules?flow=" + encode(ORDER_FLOW)));
+            page.navigate(browser.module().url("flows?flow=" + encode(ORDER_FLOW)));
             waitUntilLoaded(page);
             expand(page, "Startup type");
             assertThat(page.locator("#startup-comment")).hasValue("Off for the browser test");
@@ -532,7 +551,7 @@ public class ModulesPageTest
             assertThat(page.locator("#startup-type")).hasValue("DISABLED");
             assertThat(page.locator("#startup-comment")).hasValue("Off for the browser test");
             assertThat(section(page, "Startup type").locator("summary")).containsText("disabled");
-            page.navigate(browser.module().url("modules"));
+            page.navigate(browser.module().url("flows"));
             waitUntilLoaded(page);
             assertThat(flowRow(page)).containsText("disabled");
         }
@@ -568,6 +587,16 @@ public class ModulesPageTest
         assertThat(element.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(CONSUMER))).isVisible();
         assertThat(section(page, "Component configuration")).containsText("no configuration of its own");
         assertThat(expand(page, "Invoker configuration").getByLabel("captureMetrics", EXACT)).isVisible();
+    }
+
+    @Test
+    public void wiretap_triggers_come_straight_after_the_component()
+    {
+        Page page = openElement(VIEWER, CONSUMER);
+        Object sections = page.evaluate("() => [...document.querySelectorAll('#page-body section[aria-label]')]"
+            + ".map((section) => section.getAttribute('aria-label'))");
+        assertEquals(List.of("Component", "Wiretap triggers", "Invoker configuration", "Component configuration"),
+            sections);
     }
 
     @Test
@@ -770,7 +799,7 @@ public class ModulesPageTest
         assertThat(section(page, "Component").locator("dd").last())
             .hasText(Pattern.compile("before: log\\s*after: log\\s*before: wiretap\\s*after: wiretap"));
 
-        page.navigate(browser.module().url("modules?flow=" + encode(FLOW)));
+        page.navigate(browser.module().url("flows?flow=" + encode(FLOW)));
         waitUntilLoaded(page);
         Locator producerRow = page.locator("#flow-elements tbody tr").nth(1);
         assertThat(producerRow.locator("td:nth-child(5)")).containsText("after: wiretap");
@@ -829,11 +858,11 @@ public class ModulesPageTest
     {
         Page page = browser.login(OPERATOR);
         page.setViewportSize(390, 800);
-        page.navigate(browser.module().url("modules"));
+        page.navigate(browser.module().url("flows"));
         waitUntilLoaded(page);
         assertThat(page.locator(".console-nav")).isHidden();
         button(page, "Toggle navigation").click();
-        for (String link : List.of("Modules", "Wiretap events", "Errors", "Exclusions", "System events", "Scheduler"))
+        for (String link : List.of("Flows", "Wiretap events", "Errors", "Exclusions", "System events", "Scheduler"))
         {
             assertThat(page.locator(".console-nav").getByRole(AriaRole.LINK,
                 new Locator.GetByRoleOptions().setName(link))).isInViewport();

@@ -95,13 +95,18 @@ export function stateLabel(state) {
 
 /**
  * A page section: a card with a heading. label names the section for screen readers (and browser tests);
- * headerExtra is shown at the right of the heading.
+ * headerExtra is shown at the right of the heading. headerContent, when given, replaces the heading and must include
+ * its own h2; the header then wraps on narrow screens. The body is left out when it has nothing in it.
  */
-export function card({ label, title, id, headerExtra }, ...body) {
+export function card({ label, title, id, headerExtra, headerContent }, ...body) {
+    const header = headerContent
+        ? h('div', { class: 'card-header d-flex flex-wrap align-items-center gap-2' }, headerContent)
+        : h('div', { class: 'card-header d-flex align-items-center gap-2' }, h('h2', {}, title),
+            headerExtra ? h('div', { class: 'ms-auto' }, headerExtra) : null);
+    const content = body.flat(Infinity).filter((part) => part !== null && part !== undefined && part !== false && part !== '');
     return h('section', { class: 'card', 'aria-label': label, id },
-        h('div', { class: 'card-header d-flex align-items-center gap-2' }, h('h2', {}, title),
-            headerExtra ? h('div', { class: 'ms-auto' }, headerExtra) : null),
-        h('div', { class: 'card-body' }, body));
+        header,
+        content.length ? h('div', { class: 'card-body' }, content) : null);
 }
 
 /**

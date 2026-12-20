@@ -62,7 +62,7 @@ import java.io.UncheckedIOException;
 import java.util.Properties;
 
 /**
- * The browser console, at the root of the module's context path. {@value #ROOT} opens the Modules page.
+ * The browser console, at the root of the module's context path. {@value #ROOT} opens the Flows page.
  * <p>
  * The server renders only the page layout, the login page and the CSRF token. Everything else is read and changed
  * by the browser through the module's {@code /rest/**} API, with the user's login session.
@@ -72,7 +72,8 @@ import java.util.Properties;
  * <p>
  * The console's pages are listed in {@link ConsolePage}; its scripts, styles and images are under {@value #ASSET_PATHS}.
  * The addresses of the JSP console it replaced, {@value #OLD_HOME} and {@value #OLD_LOGIN_PAGE}, redirect to the
- * console. Other old {@code .htm} addresses are gone.
+ * console. Other old {@code .htm} addresses are gone. The Flows page's old address, {@value #OLD_FLOWS_PAGE}, redirects
+ * to it with the same query, so that links to a flow or a component still work.
  * <p>
  * The navigation links to the REST API's Swagger UI page, from springdoc, unless {@value #SWAGGER_UI_ENABLED} is
  * {@code false}.
@@ -98,6 +99,9 @@ public class ConsoleConfiguration implements WebMvcConfigurer
     static final String OLD_HOME = "/home.htm";
 
     static final String OLD_LOGIN_PAGE = "/login.jsp";
+
+    /** The Flows page was called the Modules page, at this address, until Ikasan 5.2.1. */
+    static final String OLD_FLOWS_PAGE = "/modules";
 
     static final String BOOTSTRAP_POM_PROPERTIES = "META-INF/maven/org.webjars/bootstrap/pom.properties";
 
@@ -153,6 +157,7 @@ public class ConsoleConfiguration implements WebMvcConfigurer
         registry.addRedirectViewController(ROOT, HOME);
         registry.addRedirectViewController(OLD_HOME, HOME);
         registry.addRedirectViewController(OLD_LOGIN_PAGE, LOGIN_PAGE);
+        registry.addRedirectViewController(OLD_FLOWS_PAGE, HOME).setKeepQueryParams(true);
     }
 
     @Override

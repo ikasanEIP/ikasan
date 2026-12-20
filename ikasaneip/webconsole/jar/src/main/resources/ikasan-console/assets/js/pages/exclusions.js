@@ -122,7 +122,7 @@ function errorLink(uri, text) {
 }
 
 function modulesLink(flow) {
-    return h('a', { href: `modules?${new URLSearchParams({ flow })}` }, flow);
+    return h('a', { href: `flows?${new URLSearchParams({ flow })}` }, flow);
 }
 
 function notHeld(text) {

@@ -311,7 +311,7 @@ public class RestEndpointSecurityTest
         MvcResult result = mockMvc.perform(post("/j_spring_security_check")
                 .param("j_username", user).param("j_password", PASSWORD).with(csrf()))
             .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/modules"))
+            .andExpect(redirectedUrl("/flows"))
             .andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
