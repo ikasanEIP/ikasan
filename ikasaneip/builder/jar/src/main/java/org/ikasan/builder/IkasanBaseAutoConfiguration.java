@@ -55,6 +55,7 @@ import org.ikasan.flow.configuration.FlowPersistentConfiguration;
 import org.ikasan.hospital.HospitalAutoConfiguration;
 import org.ikasan.module.IkasanModuleAutoConfiguration;
 import org.ikasan.module.service.FlowStartupTypeConfigurationConverter;
+import org.ikasan.module.service.LogTriggerConfigurationConverter;
 import org.ikasan.module.service.WiretapTriggerConfigurationConverter;
 import org.ikasan.monitor.IkasanMonitorAutoConfiguration;
 import org.ikasan.replay.ReplayAutoConfiguration;
@@ -169,6 +170,12 @@ public class IkasanBaseAutoConfiguration
     @ConfigurationPropertiesBinding
     public WiretapTriggerConfigurationConverter wiretapTriggerConfigurationConverter(){
         return new WiretapTriggerConfigurationConverter();
+    }
+
+    @Bean
+    @ConfigurationPropertiesBinding
+    public LogTriggerConfigurationConverter logTriggerConfigurationConverter(){
+        return new LogTriggerConfigurationConverter();
     }
 
     @Bean

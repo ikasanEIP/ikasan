@@ -47,6 +47,10 @@ public class WiretapTriggerSetupServiceConfiguration {
 
     private List<WiretapTriggerConfiguration> triggers;
 
+    private Boolean deleteAllLogTriggers;
+
+    private List<LogTriggerConfiguration> logTriggers;
+
     public List<WiretapTriggerConfiguration> getTriggers() {
         return triggers;
     }
@@ -61,5 +65,21 @@ public class WiretapTriggerSetupServiceConfiguration {
 
     public void setDeleteAllTriggers(Boolean deleteAllTriggers) {
         this.deleteAllTriggers = deleteAllTriggers;
+    }
+
+    public List<LogTriggerConfiguration> getLogTriggers() {
+        return logTriggers;
+    }
+
+    public void setLogTriggers(List<LogTriggerConfiguration> logTriggers) {
+        this.logTriggers = logTriggers;
+    }
+
+    public Boolean getDeleteAllLogTriggers() {
+        return deleteAllLogTriggers;
+    }
+
+    public void setDeleteAllLogTriggers(Boolean deleteAllLogTriggers) {
+        this.deleteAllLogTriggers = deleteAllLogTriggers;
     }
 }

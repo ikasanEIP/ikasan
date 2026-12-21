@@ -205,8 +205,9 @@ Each **Add …** button is shown only while the component does not have that tri
 it is created and stops when it is deleted; the flow does not need restarting. Deleting a trigger asks you to confirm
 first. It does not delete events already stored; they stay until they expire.
 
-Wiretap triggers can also be created, updated and deleted from the module's properties when it starts, so they are
-the same in every environment; see [Wiretap triggers](../../module/README.md#wiretap-triggers) in the module README.
+Wiretap and log triggers can also be created and deleted from the module's properties when it starts, so they are
+the same in every environment; see [Wiretap triggers](../../module/README.md#wiretap-triggers) and
+[Log triggers](../../module/README.md#log-triggers) in the module README.
 
 A wiretap stores the event in the same transaction as the flow's work, when the flow is transactional. If you find a
 wiretap event, the flow completed the transaction it was in.

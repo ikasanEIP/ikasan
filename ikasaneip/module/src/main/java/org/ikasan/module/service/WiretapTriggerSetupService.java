@@ -59,6 +59,8 @@ public class WiretapTriggerSetupService {
 
     private final String TIME_TO_LIVE_PARAMETER_NAME = "timeToLive";
 
+    private static final String LOGGING_JOB_NAME = "loggingJob";
+
     public WiretapTriggerSetupService(WiretapTriggerSetupServiceConfiguration configuration,
                                       JobAwareFlowEventListener wiretapTriggerService) {
         this.configuration = configuration;
@@ -90,8 +92,54 @@ public class WiretapTriggerSetupService {
                     }
                 }
             }
+            setupLogTriggers(moduleName);
         }
 
+    }
+
+    /** Applies deleteAllLogTriggers and the logTriggers entries: triggers that write each event to the module log. */
+    private void setupLogTriggers(String moduleName) {
+        if (Boolean.TRUE.equals(configuration.getDeleteAllLogTriggers())) {
+            logger.warn("!! Deleting all log triggers on module [{}] !!", moduleName);
+            List<Trigger> triggers = wiretapTriggerService.getTriggers().stream()
+                .filter(trigger -> LOGGING_JOB_NAME.equals(trigger.getJobName())).collect(Collectors.toList());
+            for (Trigger trigger : triggers) {
+                wiretapTriggerService.deleteDynamicTrigger(trigger.getId());
+            }
+        }
+        if (configuration.getLogTriggers() == null) {
+            return;
+        }
+        for (LogTriggerConfiguration triggerConfig : configuration.getLogTriggers()) {
+            Optional<Trigger> trigger = lookupTrigger(moduleName, triggerConfig.getFlowName(),
+                triggerConfig.getRelationship(), triggerConfig.getComponentName(), LOGGING_JOB_NAME);
+            switch (triggerConfig.getAction()) {
+                case INSERT:
+                    if (trigger.isPresent()) {
+                        logger.warn("NOT INSERTING Log Trigger [{}] as already exists in db for module [{}]",
+                            triggerConfig, moduleName);
+                    } else {
+                        logger.info("INSERTING Log Trigger [{}] for module [{}]", triggerConfig, moduleName);
+                        saveAndNotifyDashboard(new TriggerImpl(moduleName, triggerConfig.getFlowName(),
+                            triggerConfig.getRelationship().toUpperCase(), LOGGING_JOB_NAME,
+                            triggerConfig.getComponentName(), new HashMap<>()));
+                    }
+                    break;
+                case DELETE:
+                    if (trigger.isPresent()) {
+                        logger.warn("DELETING Log Trigger [{}] for module [{}]", triggerConfig, moduleName);
+                        wiretapTriggerService.deleteDynamicTrigger(trigger.get().getId());
+                    } else {
+                        logger.warn("NOT DELETING Log Trigger [{}] as doesnt exist in db for module [{}]",
+                            triggerConfig, moduleName);
+                    }
+                    break;
+                case UPDATE:
+                    logger.warn("NOT UPDATING Log Trigger [{}] for module [{}]: a log trigger has nothing to update",
+                        triggerConfig, moduleName);
+                    break;
+            }
+        }
     }
 
     private static Logger logger = LoggerFactory.getLogger(WiretapTriggerSetupService.class);
@@ -160,9 +208,14 @@ public class WiretapTriggerSetupService {
     }
 
     private Optional<Trigger> lookupTrigger(WiretapTriggerConfiguration triggerConfig, String moduleName) {
-        List<Trigger> triggers = wiretapTriggerService.getTriggers(moduleName,
-            triggerConfig.getFlowName(), TriggerRelationship.valueOf(triggerConfig.getRelationship().toUpperCase()),
-            triggerConfig.getComponentName());
-        return triggers.stream().filter(t -> WIRETAP_JOB_NAME.equals(t.getJobName())).findFirst();
+        return lookupTrigger(moduleName, triggerConfig.getFlowName(), triggerConfig.getRelationship(),
+            triggerConfig.getComponentName(), WIRETAP_JOB_NAME);
+    }
+
+    private Optional<Trigger> lookupTrigger(String moduleName, String flowName, String relationship,
+                                            String componentName, String jobName) {
+        List<Trigger> triggers = wiretapTriggerService.getTriggers(moduleName, flowName,
+            TriggerRelationship.valueOf(relationship.toUpperCase()), componentName);
+        return triggers.stream().filter(t -> jobName.equals(t.getJobName())).findFirst();
     }
 }
