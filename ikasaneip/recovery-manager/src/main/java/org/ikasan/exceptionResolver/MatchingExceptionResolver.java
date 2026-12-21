@@ -130,6 +130,16 @@ public class MatchingExceptionResolver implements ExceptionResolver
                 .filter(exceptionGroup -> exceptionGroup.includes(throwable))
                 .toList();
 
+            // a matching group that looks at the cause wins; the first one defined is taken.
+            Optional<ExceptionGroup> causeMatch = acceptedExceptionGroups
+                .stream()
+                .filter(ExceptionGroup::isCauseBased)
+                .findFirst();
+            if (causeMatch.isPresent())
+            {
+                return Optional.of(causeMatch.get().getAction());
+            }
+
             // if one or more exception group is found, need to determine the most appropriate match.
             if (!acceptedExceptionGroups.isEmpty())
             {

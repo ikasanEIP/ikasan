@@ -156,6 +156,13 @@ public class IkasanBaseAutoConfiguration
             exceptionConfig.getStopClasses().forEach(stop -> builder.addExceptionToAction(stop, StopAction.instance()));
         }
 
+        // Rules matching on the cause of an exception; a matching one wins over the rules above.
+        if( exceptionConfig.getCauseRules() !=null)
+        {
+            exceptionConfig.getCauseRules().forEach(rule -> builder.addExceptionCauseToAction(rule.getClassName(),
+                rule.getCauseClassName(), rule.isDirectCauseOnly(), rule.createAction()));
+        }
+
         return builder.build();
     }
 

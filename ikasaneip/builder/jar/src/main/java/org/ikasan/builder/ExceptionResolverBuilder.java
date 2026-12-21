@@ -77,5 +77,38 @@ public interface ExceptionResolverBuilder extends Builder<ExceptionResolver>
      * @return
      */
     public ExceptionResolverBuilder addExceptionToAction(FlowElement flowElement, Class exceptionClass, ExceptionAction exceptionAction);
-}
 
+    /**
+     * Take the given action when the exception thrown, or any exception in its chain of causes, is an instance of
+     * the given cause class. A matching cause rule wins over a rule added with <code>addExceptionToAction</code>.
+     *
+     * @param causeClass the cause to look for; subclasses match
+     * @param exceptionAction the action to take
+     * @return this builder
+     */
+    public ExceptionResolverBuilder addExceptionCauseToAction(Class causeClass, ExceptionAction exceptionAction);
+
+    /**
+     * Take the given action when an instance of the given exception class is thrown and it, or an exception in its
+     * chain of causes, is an instance of the given cause class.
+     *
+     * @param exceptionClass the exception thrown, or null for any exception
+     * @param causeClass the cause to look for; subclasses match
+     * @param directCauseOnly true to look only at the direct cause, false to look down the whole chain of causes
+     * @param exceptionAction the action to take
+     * @return this builder
+     */
+    public ExceptionResolverBuilder addExceptionCauseToAction(Class exceptionClass, Class causeClass, boolean directCauseOnly, ExceptionAction exceptionAction);
+
+    /**
+     * As {@link #addExceptionCauseToAction(Class, Class, boolean, ExceptionAction)}, for one component only.
+     *
+     * @param componentName the component the rule applies to
+     * @param exceptionClass the exception thrown, or null for any exception
+     * @param causeClass the cause to look for; subclasses match
+     * @param directCauseOnly true to look only at the direct cause, false to look down the whole chain of causes
+     * @param exceptionAction the action to take
+     * @return this builder
+     */
+    public ExceptionResolverBuilder addExceptionCauseToAction(String componentName, Class exceptionClass, Class causeClass, boolean directCauseOnly, ExceptionAction exceptionAction);
+}

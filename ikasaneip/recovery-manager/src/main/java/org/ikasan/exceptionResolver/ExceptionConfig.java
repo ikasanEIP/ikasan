@@ -14,6 +14,8 @@ public class ExceptionConfig
 
     private List<Class> stopClasses;
 
+    private List<ExceptionCauseRuleConfig> causeRules;
+
     public List<RetryConfig> getRetryConfigs()
     {
         return retryConfigs;
@@ -62,5 +64,15 @@ public class ExceptionConfig
     public void setStopClasses(List<Class> stopClasses)
     {
         this.stopClasses = stopClasses;
+    }
+
+    public List<ExceptionCauseRuleConfig> getCauseRules()
+    {
+        return causeRules;
+    }
+
+    public void setCauseRules(List<ExceptionCauseRuleConfig> causeRules)
+    {
+        this.causeRules = causeRules;
     }
 }

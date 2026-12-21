@@ -44,6 +44,10 @@ import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
  * Implementation of <code>TypeSafeMatcher</code> for matching instances of
  * <code>Throwable</code> by considering the cause of the <code>Throwable</code>
@@ -92,27 +96,32 @@ public class ThrowableCauseMatcher extends TypeSafeMatcher<Throwable>
         this(causeMatcher, true);
     }
 
+    /**
+     * The most causes looked at, so that a very long chain of causes cannot hold up resolving
+     */
+    static final int MAX_CAUSE_DEPTH = 100;
+
+    /**
+     * Matches the throwable itself, then its direct cause. If not <code>directly</code>, goes on down the chain
+     * of causes. A chain that loops back on itself is looked at only once.
+     */
     @Override
     public boolean matchesSafely(Throwable throwable)
     {
-        boolean result = causeMatcher.matches(throwable);
-        if (result == false)
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = throwable;
+        int depth = 0;
+        int maxDepth = directly ? 1 : MAX_CAUSE_DEPTH;
+        while (current != null && depth <= maxDepth && seen.add(current))
         {
-            Throwable directCause = throwable.getCause();
-            if (directCause != null)
+            if (causeMatcher.matches(current))
             {
-                result = causeMatcher.matches(directCause);
-                if (result == false && !directly)
-                {
-                    Throwable indirectCause = throwable.getCause();
-                    if (indirectCause != null)
-                    {
-                        result = matchesSafely(indirectCause);
-                    }
-                }
+                return true;
             }
+            current = current.getCause();
+            depth++;
         }
-        return result;
+        return false;
     }
 
     /*

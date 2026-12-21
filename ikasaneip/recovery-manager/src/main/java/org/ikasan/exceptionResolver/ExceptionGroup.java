@@ -69,4 +69,15 @@ public interface ExceptionGroup
      * @return bound IkasanExceptionAction
      */
     public <T> T getAction();
+
+    /**
+     * Whether this group matches on the cause of the exception rather than only on the exception thrown.
+     * A matching group that looks at the cause wins over one that does not.
+     *
+     * @return true if this group matches on the cause
+     */
+    default boolean isCauseBased()
+    {
+        return false;
+    }
 }
