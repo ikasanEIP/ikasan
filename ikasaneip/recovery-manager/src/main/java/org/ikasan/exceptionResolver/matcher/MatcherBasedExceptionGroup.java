@@ -70,6 +70,11 @@ public class MatcherBasedExceptionGroup implements ExceptionGroup
     private ExceptionAction action;
 
     /**
+     * Whether the matcher looks at the cause of the exception
+     */
+    private boolean causeBased;
+
+    /**
      * Constructor
      * 
      * @param matcher
@@ -77,10 +82,30 @@ public class MatcherBasedExceptionGroup implements ExceptionGroup
      */
     public MatcherBasedExceptionGroup(Matcher<?> matcher, Class definedException, ExceptionAction action)
     {
+        this(matcher, definedException, action, false);
+    }
+
+    /**
+     * Constructor
+     *
+     * @param matcher the matcher deciding whether a throwable belongs to this group
+     * @param definedException the exception class this group is defined for
+     * @param action the action to take
+     * @param causeBased true if the matcher looks at the cause of the exception
+     */
+    public MatcherBasedExceptionGroup(Matcher<?> matcher, Class definedException, ExceptionAction action, boolean causeBased)
+    {
         super();
         this.matcher = matcher;
         this.definedException = definedException;
         this.action = action;
+        this.causeBased = causeBased;
+    }
+
+    @Override
+    public boolean isCauseBased()
+    {
+        return causeBased;
     }
 
     /*
@@ -124,6 +149,8 @@ public class MatcherBasedExceptionGroup implements ExceptionGroup
         sb.append("definedException = [" + definedException + "]");
         sb.append(", ");
         sb.append("matcher = [" + matcher + "]");
+        sb.append(", ");
+        sb.append("causeBased = [" + causeBased + "]");
         sb.append("]");
         return sb.toString();
     }

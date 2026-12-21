@@ -154,6 +154,32 @@ public class ExceptionResolverBuilderImplTest
         Assert.assertTrue("ExceptionAction should be Ignore", action.equals(IgnoreAction.instance()));
     }
 
+    @Test
+    public void test_cause_rules_win_and_can_be_limited_to_a_component()
+    {
+        ExceptionResolverBuilder exceptionResolverBuilder = new ExceptionResolverBuilderImpl();
+        exceptionResolverBuilder.addExceptionToAction(Exception.class, OnException.stop());
+        exceptionResolverBuilder.addExceptionToAction(ExceptionOne.class, OnException.excludeEvent());
+        exceptionResolverBuilder.addExceptionCauseToAction(ExceptionTwo.class, OnException.ignoreException());
+        exceptionResolverBuilder.addExceptionCauseToAction("componentOne", ExceptionOne.class, ExceptionThree.class, true, OnException.retryIndefinitely());
+        ExceptionResolver exceptionResolver = exceptionResolverBuilder.build();
+
+        Exception wrapsTwo = new ExceptionOne();
+        wrapsTwo.initCause(new RuntimeException(new ExceptionTwo()));
+        Assert.assertEquals(IgnoreAction.instance(), exceptionResolver.resolve(null, wrapsTwo));
+
+        Exception wrapsThree = new ExceptionOne();
+        wrapsThree.initCause(new ExceptionThree());
+        Assert.assertTrue(exceptionResolver.resolve("componentOne", wrapsThree) instanceof RetryAction);
+        Assert.assertEquals(ExcludeEventAction.instance(), exceptionResolver.resolve("componentTwo", wrapsThree));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void test_cause_rule_needs_a_cause_class()
+    {
+        new ExceptionResolverBuilderImpl().addExceptionCauseToAction(null, OnException.stop());
+    }
+
     class ExceptionOne extends Exception {}
     class ExceptionTwo extends Exception {}
     class ExceptionThree extends Exception {}

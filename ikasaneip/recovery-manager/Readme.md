@@ -29,6 +29,71 @@ When a `java.lang.RuntimeException`, stop the flow in an error state.
 ikasan.exceptions.stopClasses[0]=java.lang.RuntimeException
 ```
 
+## Matching an exception by its cause
+
+The properties above match only the exception that is thrown. Sometimes the exception thrown is too general to act on, and
+what matters is what caused it: for example an `EndpointException` wrapping a `java.sql.SQLRecoverableException`.
+For these cases add cause rules under `ikasan.exceptions.cause-rules`.
+
+- When any exception is thrown that was caused by a `java.sql.SQLRecoverableException`, retry every 5000 milliseconds
+  without a limit.
+```properties
+ikasan.exceptions.cause-rules[0].causeClassName=java.sql.SQLRecoverableException
+ikasan.exceptions.cause-rules[0].action=retry
+ikasan.exceptions.cause-rules[0].delayInMillis=5000
+ikasan.exceptions.cause-rules[0].maxRetries=-1
+```
+- When an `EndpointException` is thrown that was caused by a `com.acme.BadRecordException`, exclude the event.
+```properties
+ikasan.exceptions.cause-rules[1].className=org.ikasan.spec.component.endpoint.EndpointException
+ikasan.exceptions.cause-rules[1].causeClassName=com.acme.BadRecordException
+ikasan.exceptions.cause-rules[1].action=exclude
+```
+
+The same rules in `application.yml`:
+```yaml
+ikasan:
+  exceptions:
+    cause-rules:
+      - causeClassName: java.sql.SQLRecoverableException
+        action: retry
+        delayInMillis: 5000
+        maxRetries: -1
+      - className: org.ikasan.spec.component.endpoint.EndpointException
+        causeClassName: com.acme.BadRecordException
+        action: exclude
+```
+
+| Property | Required | Meaning |
+|---|---|---|
+| `causeClassName` | yes | The cause to look for. Subclasses match. |
+| `className` | no | The exception the cause must be wrapped in. Subclasses match. Left out, any exception. |
+| `action` | yes | `exclude`, `ignore`, `retry`, `scheduled-retry` or `stop`. Case does not matter. |
+| `delayInMillis` | no | `retry` only: milliseconds between retries. Default 5000. |
+| `maxRetries` | no | `retry` and `scheduled-retry`: the most retries before the flow is stopped in error. Default -1, no limit. |
+| `cronExpression` | for `scheduled-retry` | `scheduled-retry` only: the Quartz cron expression for when to retry. |
+| `directCauseOnly` | no | `true` to look only at the direct cause. Default `false`: the whole chain of causes is searched. |
+
+How a cause rule is matched and chosen:
+
+- The exception thrown counts as part of its own chain of causes, so a cause rule for `SQLException` also matches a
+  `SQLException` thrown directly.
+- **A matching cause rule wins over the rules on the exception thrown** (`excludedClasses`, `ignoredClasses`,
+  `retry-configs`, `scheduled-retry-configs` and `stopClasses`). This is what lets a cause rule apply when a broad
+  rule such as `stopClasses[0]=java.lang.RuntimeException` would also match.
+- If more than one cause rule matches, the first one in the list wins.
+- If no cause rule matches, the other rules decide exactly as they did before. A module with no cause rules behaves
+  as it always has.
+- Searching the chain of causes stops after 100 causes, and a chain that loops back on itself is searched only once.
+- A class name that is not on the classpath, an unknown action, or a `scheduled-retry` rule without a valid
+  `cronExpression` stops the module from starting, with a message naming the rule.
+
+Like the other `ikasan.exceptions` properties, cause rules apply to every flow in the module, except a flow whose code
+sets its own resolver with `withExceptionResolver(...)`. In code, add the same rules with
+`ExceptionResolverBuilder.addExceptionCauseToAction(...)`, which can also limit a rule to one component.
+
+Cause rules were added in Ikasan 5.2.1 (IKASAN-2859).
+
 ## Ikasan Scheduled Recovery Manager Sequence Diagrams
 The following section contains a number of sequence diagrams that out line the interactions that occur for a number of different use cases.
 

@@ -40,12 +40,15 @@
  */
 package org.ikasan.builder;
 
+import org.hamcrest.Matcher;
+import org.hamcrest.core.AllOf;
 import org.hamcrest.core.IsInstanceOf;
 import org.ikasan.exceptionResolver.ExceptionGroup;
 import org.ikasan.exceptionResolver.ExceptionResolver;
 import org.ikasan.exceptionResolver.MatchingExceptionResolver;
 import org.ikasan.exceptionResolver.action.ExceptionAction;
 import org.ikasan.exceptionResolver.matcher.MatcherBasedExceptionGroup;
+import org.ikasan.exceptionResolver.matcher.ThrowableCauseMatcher;
 import org.ikasan.spec.flow.FlowElement;
 
 import java.util.ArrayList;
@@ -112,6 +115,45 @@ public class ExceptionResolverBuilderImpl implements ExceptionResolverBuilder
 	{
 		addExceptionToAction(flowElement.getComponentName(), exceptionClass, exceptionAction);
 		return this;
+	}
+
+	@Override
+	public ExceptionResolverBuilder addExceptionCauseToAction(Class causeClass, ExceptionAction exceptionAction)
+	{
+		return addExceptionCauseToAction(null, causeClass, false, exceptionAction);
+	}
+
+	@Override
+	public ExceptionResolverBuilder addExceptionCauseToAction(Class exceptionClass, Class causeClass, boolean directCauseOnly, ExceptionAction exceptionAction)
+	{
+		this.matcherBasedExceptionGroups.add(newCauseExceptionGroup(exceptionClass, causeClass, directCauseOnly, exceptionAction));
+		return this;
+	}
+
+	@Override
+	public ExceptionResolverBuilder addExceptionCauseToAction(String componentName, Class exceptionClass, Class causeClass, boolean directCauseOnly, ExceptionAction exceptionAction)
+	{
+		List<ExceptionGroup> groups = getComponentExceptionGroups(componentName);
+		if(groups == null)
+		{
+			groups = new ArrayList<>();
+			this.componentExceptionGroupings.put(componentName, groups);
+		}
+		groups.add(newCauseExceptionGroup(exceptionClass, causeClass, directCauseOnly, exceptionAction));
+		return this;
+	}
+
+	private MatcherBasedExceptionGroup newCauseExceptionGroup(Class exceptionClass, Class causeClass, boolean directCauseOnly, ExceptionAction exceptionAction)
+	{
+		if(causeClass == null)
+		{
+			throw new IllegalArgumentException("A cause class is needed to match an exception by its cause");
+		}
+		Matcher<Throwable> causeMatcher = new ThrowableCauseMatcher(new IsInstanceOf(causeClass), directCauseOnly);
+		Matcher<?> matcher = exceptionClass == null
+			? causeMatcher
+			: AllOf.allOf(new IsInstanceOf(exceptionClass), causeMatcher);
+		return new MatcherBasedExceptionGroup(matcher, exceptionClass == null ? Throwable.class : exceptionClass, exceptionAction, true);
 	}
 
 	protected List<ExceptionGroup> getComponentExceptionGroups(String componentName)
