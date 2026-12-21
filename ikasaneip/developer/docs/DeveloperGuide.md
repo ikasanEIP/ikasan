@@ -534,30 +534,40 @@ that caused the exception.
                 .producer("My Target Producer", componentBuilder.logProducer())
                 .build();
    ```
-* Option two configure default exception resolver through properties
+* Option two configure the default exception resolver through properties
 
    In this case when we see a TransformationException we are now going to exclude the event
-   that caused the exception. Update application properties with following  
-  ```java
-  # In order to configure exclusion behavior 
+   that caused the exception. Update `application.properties` with the following:
+  ```properties
+  # Exclude the event
   ikasan.exceptions.excludedClasses[0]=org.ikasan.spec.component.transformation.TransformationException
-  
-  # In order to configure ignore behavior  ignoredClasses
+
+  # Ignore the exception and carry on
   #ikasan.exceptions.ignoredClasses[0]=org.ikasan.spec.component.transformation.TransformationException
-     
-  # In order to configure Retry
-  #ikasan.exceptions.retry-configs.[0].className=org.ikasan.spec.component.transformation.TransformationException
-  #ikasan.exceptions.retry-configs.[0].delayInMillis=10000
-  #ikasan.exceptions.retry-configs.[0].maxRetries=10
-  
-  # In order to configure Scheduled Retry
-  #ikasan.exceptions.scheduled-retry-configs.[0].className=org.ikasan.spec.component.transformation.TransformationException
-  #ikasan.exceptions.scheduled-retry-configs.[0].cronExpression=0 0/1 * * * ?
-  #ikasan.exceptions.scheduled-retry-configs.[0].maxRetries=10
- 
-  # In order to configure a Stop Action Class
-  # ikasan.exceptions.stopClasses[0]=org.ikasan.spec.component.transformation.TransformationException
+
+  # Retry every 10 seconds, 10 times at most (-1 for no limit)
+  #ikasan.exceptions.retry-configs[0].className=org.ikasan.spec.component.transformation.TransformationException
+  #ikasan.exceptions.retry-configs[0].delayInMillis=10000
+  #ikasan.exceptions.retry-configs[0].maxRetries=10
+
+  # Retry every minute, 10 times at most (-1 for no limit)
+  #ikasan.exceptions.scheduled-retry-configs[0].className=org.ikasan.spec.component.transformation.TransformationException
+  #ikasan.exceptions.scheduled-retry-configs[0].cronExpression=0 0/1 * * * ?
+  #ikasan.exceptions.scheduled-retry-configs[0].maxRetries=10
+
+  # Stop the flow in error
+  #ikasan.exceptions.stopClasses[0]=org.ikasan.spec.component.transformation.TransformationException
+
+  # Act on the exception's cause instead of the exception thrown
+  #ikasan.exceptions.cause-rules[0].causeClassName=java.lang.NumberFormatException
+  #ikasan.exceptions.cause-rules[0].action=exclude
    ```
+
+   The properties apply to every flow in the module, unless the flow's code sets its own resolver as in option one,
+   which replaces them for that flow.
+
+For every property, its defaults, how a rule is chosen when more than one matches, and things to watch for, see
+[Exception handling in the Recovery Manager](../../recovery-manager/Readme.md).
 
 ## Setting Persistent Flow Configurations
 Each flow has a persistent configuration associated with it [FlowPersistentConfiguration](../../flow/visitorPatternFlow/src/main/java/org/ikasan/flow/configuration/FlowPersistentConfiguration.java)
@@ -1150,6 +1160,9 @@ public class ApplicationTest
 ```
 
 #### Exception Handling
+See [Exception Handling](#exception-handling) above, and the full reference in
+[Exception handling in the Recovery Manager](../../recovery-manager/Readme.md).
+
 #### Monitoring
 #### Modules
 #### Business Streams
