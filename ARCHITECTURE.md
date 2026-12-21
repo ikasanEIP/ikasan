@@ -230,9 +230,16 @@ flowchart TD
 ([recovery-manager](ikasaneip/recovery-manager/src/main/java/org/ikasan/recovery/ScheduledRecoveryManager.java)) asks
 its `ExceptionResolver` to map the exception and the component name to an `ExceptionAction`.
 
-- `MatchingExceptionResolver` matches on exception class, cause and message, either for the whole flow or for one component.
+- By default every flow gets one resolver built from the module's `ikasan.exceptions.*` properties
+  (`ExceptionConfig`, turned into a resolver by `IkasanBaseAutoConfiguration`).
+- A flow's code can replace it with its own, built with `ExceptionResolverBuilder` and set with
+  `withExceptionResolver(...)`. In code a rule can also be limited to one component.
+- `MatchingExceptionResolver` matches on the exception's class (the closest class wins) and, for cause rules, on its
+  chain of causes. A matching cause rule wins over a rule on the class. `ThrowableMessageMatcher` can match on the
+  message, but only in a resolver assembled by hand.
 - **If nothing matches, or no resolver is configured, the action is `StopAction`.**
-- Resolvers are built with `ExceptionResolverBuilder` on the flow builder.
+- The properties and the matching rules are described in the
+  [recovery manager README](ikasaneip/recovery-manager/Readme.md).
 
 Every action except Ignore is first reported to the **error reporting service**. That call returns an *error URI* used
 to link the error, the exclusion and the hospital records together.
