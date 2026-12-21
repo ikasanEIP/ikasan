@@ -166,6 +166,121 @@ public class WiretapTriggerSetupServiceTest {
     }
 
 
+    // ---- log triggers ----
+
+    private WiretapTriggerSetupService logTriggerSetupService(WiretapTriggerAction action) {
+        LogTriggerConfiguration logTrigger = new LogTriggerConfiguration();
+        logTrigger.setFlowName("flowName");
+        logTrigger.setRelationship("after");
+        logTrigger.setComponentName("componentName");
+        logTrigger.setAction(action);
+        WiretapTriggerSetupServiceConfiguration configuration = new WiretapTriggerSetupServiceConfiguration();
+        configuration.setLogTriggers(List.of(logTrigger));
+        return new WiretapTriggerSetupService(configuration, wiretapTriggerService);
+    }
+
+    private TriggerImpl existingTrigger(long id, String jobName, TriggerRelationship relationship) {
+        TestTrigger trigger = new TestTrigger("moduleName", "flowName", relationship.getDescription(), jobName,
+            "componentName", new LinkedHashMap<>());
+        trigger.setId(id);
+        return trigger;
+    }
+
+    @Test
+    public void insertLogTrigger() {
+        logTriggerSetupService(WiretapTriggerAction.INSERT).setup("moduleName");
+        verify(wiretapTriggerService).addDynamicTrigger(triggerArgumentCaptor.capture());
+        Trigger trigger = triggerArgumentCaptor.getValue();
+        assertEquals("moduleName", trigger.getModuleName());
+        assertEquals("flowName", trigger.getFlowName());
+        assertEquals("componentName", trigger.getFlowElementName());
+        assertEquals("loggingJob", trigger.getJobName());
+        assertEquals(TriggerRelationship.AFTER, trigger.getRelationship());
+        assertEquals(Map.of(), trigger.getParams());
+    }
+
+    @Test
+    public void insertLogTriggerWhereOnlyAWiretapTriggerExists() {
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.AFTER, "componentName"))
+            .thenReturn(List.of(existingTrigger(1L, "wiretapJob", TriggerRelationship.AFTER)));
+        logTriggerSetupService(WiretapTriggerAction.INSERT).setup("moduleName");
+        verify(wiretapTriggerService).addDynamicTrigger(triggerArgumentCaptor.capture());
+        assertEquals("loggingJob", triggerArgumentCaptor.getValue().getJobName());
+    }
+
+    @Test
+    public void insertLogTriggerThatAlreadyExistsInDb() {
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.AFTER, "componentName"))
+            .thenReturn(List.of(existingTrigger(2L, "loggingJob", TriggerRelationship.AFTER)));
+        logTriggerSetupService(WiretapTriggerAction.INSERT).setup("moduleName");
+        verify(wiretapTriggerService, never()).addDynamicTrigger(any(Trigger.class));
+    }
+
+    @Test
+    public void deleteLogTrigger() {
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.AFTER, "componentName"))
+            .thenReturn(List.of(existingTrigger(1L, "wiretapJob", TriggerRelationship.AFTER),
+                existingTrigger(2L, "loggingJob", TriggerRelationship.AFTER)));
+        logTriggerSetupService(WiretapTriggerAction.DELETE).setup("moduleName");
+        verify(wiretapTriggerService).deleteDynamicTrigger(2L);
+        verify(wiretapTriggerService, never()).deleteDynamicTrigger(1L);
+    }
+
+    @Test
+    public void deleteLogTriggerThatDoesntExistInDb() {
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.AFTER, "componentName"))
+            .thenReturn(List.of(existingTrigger(1L, "wiretapJob", TriggerRelationship.AFTER)));
+        logTriggerSetupService(WiretapTriggerAction.DELETE).setup("moduleName");
+        verify(wiretapTriggerService, never()).deleteDynamicTrigger(any(Long.class));
+    }
+
+    @Test
+    public void updateLogTriggerChangesNothing() {
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.AFTER, "componentName"))
+            .thenReturn(List.of(existingTrigger(2L, "loggingJob", TriggerRelationship.AFTER)));
+        logTriggerSetupService(WiretapTriggerAction.UPDATE).setup("moduleName");
+        verify(wiretapTriggerService, never()).addDynamicTrigger(any(Trigger.class));
+        verify(wiretapTriggerService, never()).deleteDynamicTrigger(any(Long.class));
+    }
+
+    @Test
+    public void deleteAllLogTriggersLeavesWiretapTriggers() {
+        WiretapTriggerSetupServiceConfiguration configuration = new WiretapTriggerSetupServiceConfiguration();
+        configuration.setDeleteAllLogTriggers(true);
+        when(wiretapTriggerService.getTriggers()).thenReturn(List.of(
+            existingTrigger(1L, "wiretapJob", TriggerRelationship.BEFORE),
+            existingTrigger(2L, "loggingJob", TriggerRelationship.BEFORE)));
+        new WiretapTriggerSetupService(configuration, wiretapTriggerService).setup("moduleName");
+        verify(wiretapTriggerService).deleteDynamicTrigger(2L);
+        verify(wiretapTriggerService, never()).deleteDynamicTrigger(1L);
+    }
+
+    @Test
+    public void wiretapTriggersIgnoreLogTriggersAtTheSamePlace() {
+        // the wiretap INSERT must not take an existing log trigger for the wiretap trigger
+        when(wiretapTriggerService.getTriggers("moduleName", "flowName", TriggerRelationship.BEFORE, "componentName"))
+            .thenReturn(List.of(existingTrigger(2L, "loggingJob", TriggerRelationship.BEFORE)));
+        wiretapTriggerSetupService.setup("moduleName");
+        verify(wiretapTriggerService).addDynamicTrigger(triggerArgumentCaptor.capture());
+        assertEquals("wiretapJob", triggerArgumentCaptor.getValue().getJobName());
+    }
+
+    @Test
+    public void wiretapAndLogTriggersTogether() {
+        LogTriggerConfiguration logTrigger = new LogTriggerConfiguration();
+        logTrigger.setFlowName("flowName");
+        logTrigger.setRelationship("before");
+        logTrigger.setComponentName("componentName");
+        logTrigger.setAction(WiretapTriggerAction.INSERT);
+        WiretapTriggerSetupServiceConfiguration configuration = new WiretapTriggerSetupServiceConfiguration();
+        configuration.setTriggers(List.of(triggerConfiguration));
+        configuration.setLogTriggers(List.of(logTrigger));
+        new WiretapTriggerSetupService(configuration, wiretapTriggerService).setup("moduleName");
+        verify(wiretapTriggerService, times(2)).addDynamicTrigger(triggerArgumentCaptor.capture());
+        assertEquals(List.of("wiretapJob", "loggingJob"),
+            triggerArgumentCaptor.getAllValues().stream().map(Trigger::getJobName).toList());
+    }
+
     private TriggerImpl existingWiretapTrigger() {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("timeToLive", "300");
