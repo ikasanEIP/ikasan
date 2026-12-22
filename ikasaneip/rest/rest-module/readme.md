@@ -20,6 +20,27 @@ The full list is pinned by `RestEndpointLevelsTest`. A user without the required
 
 A browser that is logged in to the module (session cookie, no `Authorization` header) can call the same endpoints.
 `POST`, `PUT` and `DELETE` requests from such a browser must send the CSRF token in the `X-CSRF-TOKEN` header.
+The module puts the token in the console's pages and in the `XSRF-TOKEN` cookie. Scripts on the module's own pages
+can read that cookie; other sites cannot. Requests with an `Authorization` header need no token.
+
+## Swagger UI
+
+Every module serves Swagger UI, which lists every endpoint and lets you call it with **Try it out**. Open it from
+**REST API** in the web console, or at `/<context-path>/swagger-ui.html`.
+
+- **Logged in to the console:** every call works, including `POST`, `PUT` and `DELETE`, as the logged-in user.
+  Swagger UI sends the session cookie and the CSRF token from the `XSRF-TOKEN` cookie.
+- **As another user:** click **Authorize**, enter an Ikasan user name and password under `basicAuth`, and close the
+  dialog. Calls then carry an `Authorization: Basic` header and run as that user. Swagger UI forgets the credentials
+  when the page is reloaded. Opening Swagger UI itself still needs a console login, unless the module lists its
+  addresses in `ikasan.additional.unsecured.endpoint`.
+
+Either way the endpoint's [authorisation level](#authorisation-levels) applies: a user without it gets `403`.
+
+| Property | Effect |
+|---|---|
+| `springdoc.swagger-ui.enabled=false` | Turns Swagger UI off. |
+| `springdoc.swagger-ui.csrf.enabled=false` | Swagger UI stops sending the CSRF token, so it can only change state after **Authorize**. Ikasan sets it to `true`. |
 
 ## Module Control Service
 The set of REST endpoints which allows you to:

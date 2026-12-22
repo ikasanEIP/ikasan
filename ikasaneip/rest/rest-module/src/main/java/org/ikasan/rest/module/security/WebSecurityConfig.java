@@ -51,6 +51,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
@@ -72,6 +73,9 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
  *     <li>Requests that change state and are authenticated by the session need a CSRF token.
  *     REST requests that carry an {@code Authorization} header are exempt, because a browser
  *     cannot add that header to a cross-site request.</li>
+ *     <li>The CSRF token is kept in the {@value #CSRF_COOKIE} cookie, which the module's own pages can read, and
+ *     is also written into the console's pages. Swagger UI sends it from the cookie, so a user logged in to the
+ *     console can call the REST API from Swagger UI. {@link IkasanCsrfTokenRequestHandler} accepts both forms.</li>
  *     <li>{@link RestCrossSiteRequestFilter} rejects REST POSTs that could come from a
  *     cross-site HTML form using credentials the browser has cached.</li>
  * </ul>
@@ -129,6 +133,12 @@ public class WebSecurityConfig {
 
     static final String SESSION_COOKIE_SAME_SITE_PROPERTY = "server.servlet.session.cookie.same-site";
 
+    /** The cookie that holds the CSRF token. Its name is the one Swagger UI reads by default. */
+    static final String CSRF_COOKIE = "XSRF-TOKEN";
+
+    /** The header that carries the CSRF token, as documented for REST clients that use the session. */
+    static final String CSRF_HEADER = "X-CSRF-TOKEN";
+
     @Value("${ikasan.additional.unsecured.endpoint:}")
     private List<String> additionalUnsecuredEndpoints = new ArrayList<>();
 
@@ -172,7 +182,9 @@ public class WebSecurityConfig {
                 .logoutUrl("/j_spring_security_logout")
                 .deleteCookies("JSESSIONID"))
             .csrf(httpSecurityCsrfConfigurer
-                -> httpSecurityCsrfConfigurer.ignoringRequestMatchers(restRequestWithAuthorizationHeader))
+                -> httpSecurityCsrfConfigurer.ignoringRequestMatchers(restRequestWithAuthorizationHeader)
+                    .csrfTokenRepository(csrfTokenRepository())
+                    .csrfTokenRequestHandler(new IkasanCsrfTokenRequestHandler()))
             .addFilterBefore(new RestCrossSiteRequestFilter(pathPattern(REST_PATHS)), CsrfFilter.class)
             .headers(httpSecurityHeadersConfigurer
                 -> {httpSecurityHeadersConfigurer.frameOptions(frameOptionsConfig
@@ -185,6 +197,19 @@ public class WebSecurityConfig {
             });
 
         return http.build();
+    }
+
+    /**
+     * Keeps the CSRF token in the {@value #CSRF_COOKIE} cookie. Scripts on the module's own pages, such as Swagger UI,
+     * can read it; other sites cannot. The cookie is sent with {@code SameSite=Lax}, like the session cookie. The token
+     * is sent back in the {@value #CSRF_HEADER} header.
+     */
+    static CookieCsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieName(CSRF_COOKIE);
+        repository.setHeaderName(CSRF_HEADER);
+        repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+        return repository;
     }
 
     /** The console's pages, login page and assets: the addresses that get the console's Content Security Policy. */
