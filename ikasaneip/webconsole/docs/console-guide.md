@@ -387,9 +387,10 @@ trigger in this module's scheduler, including scheduled flows, harvesting and ho
 endpoint with its parameters and responses. It is shown unless the module turns Swagger UI off (see
 [Settings](#12-settings)).
 
-Swagger UI's requests use your console session, so endpoints that only read work there. Swagger UI does not send the
-console's CSRF token, so requests that change something are refused. Use a REST client with HTTP Basic for those,
-as described in the [REST API readme](../../rest/rest-module/readme.md).
+Swagger UI's requests use your console session, so every endpoint you have the rights for works there with
+**Try it out**, including the ones that change something: Swagger UI sends the CSRF token from the `XSRF-TOKEN`
+cookie. To call the API as another user, click **Authorize** and enter that user's name and password. See
+[Swagger UI](../../rest/rest-module/readme.md#swagger-ui) in the REST API readme.
 
 ## 12. Settings
 

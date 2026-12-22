@@ -40,6 +40,7 @@
  */
 package org.ikasan.rest.module.security;
 
+import jakarta.servlet.http.Cookie;
 import org.ikasan.security.service.authentication.IkasanAuthentication;
 import org.junit.Before;
 import org.junit.Test;
@@ -50,6 +51,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -58,6 +60,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.test.web.support.WebTestUtils;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.context.TestPropertySource;
@@ -103,6 +106,9 @@ public class WebSecurityConfigTest
     public void setup()
     {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
+        // csrf() replaces the filter's token repository for the whole context; start each test with the module's own
+        WebTestUtils.setCsrfTokenRepository(new MockHttpServletRequest(webApplicationContext.getServletContext()),
+            WebSecurityConfig.csrfTokenRepository());
     }
 
     // ---- machine clients: HTTP Basic, no CSRF token ----
@@ -130,6 +136,7 @@ public class WebSecurityConfigTest
         MvcResult result = mockMvc.perform(get(REST).with(httpBasic(USER, PASSWORD)))
             .andExpect(status().isOk()).andReturn();
         assertNull(result.getRequest().getSession(false));
+        assertNull("machine clients do not get the CSRF cookie", result.getResponse().getCookie(WebSecurityConfig.CSRF_COOKIE));
     }
 
     @Test
@@ -197,6 +204,72 @@ public class WebSecurityConfigTest
         mockMvc.perform(put(REST).session(session).with(csrf().asHeader())
             .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
         mockMvc.perform(delete(REST).session(session).with(csrf().asHeader())).andExpect(status().isOk());
+    }
+
+    // ---- Swagger UI: login session, CSRF token from the XSRF-TOKEN cookie ----
+
+    @Test
+    public void csrf_token_cookie_is_readable_by_the_modules_pages() throws Exception
+    {
+        Cookie cookie = csrfCookie(mockMvc.perform(get("/status")).andReturn());
+        assertNotNull("the XSRF-TOKEN cookie is written", cookie);
+        assertFalse("scripts on the module's pages can read it", cookie.isHttpOnly());
+        assertFalse(cookie.getValue().isBlank());
+        assertEquals("Lax", cookie.getAttribute("SameSite"));
+    }
+
+    @Test
+    public void session_state_changes_with_token_from_cookie_are_allowed() throws Exception
+    {
+        // what Swagger UI sends: the session cookie, the XSRF-TOKEN cookie and the same token in X-CSRF-TOKEN
+        SwaggerUiLogin login = loginWithCookieToken();
+        mockMvc.perform(post(REST).session(login.session).cookie(login.cookie).header(WebSecurityConfig.CSRF_HEADER, login.cookie.getValue())
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(put(REST).session(login.session).cookie(login.cookie).header(WebSecurityConfig.CSRF_HEADER, login.cookie.getValue())
+            .contentType(MediaType.APPLICATION_JSON).content(JSON)).andExpect(status().isOk());
+        mockMvc.perform(delete(REST).session(login.session).cookie(login.cookie).header(WebSecurityConfig.CSRF_HEADER, login.cookie.getValue()))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    public void session_state_changes_with_wrong_or_unmatched_token_are_refused() throws Exception
+    {
+        SwaggerUiLogin login = loginWithCookieToken();
+        // no token
+        mockMvc.perform(delete(REST).session(login.session).cookie(login.cookie)).andExpect(status().isForbidden());
+        // a header that does not match the cookie
+        mockMvc.perform(delete(REST).session(login.session).cookie(login.cookie).header(WebSecurityConfig.CSRF_HEADER, "wrong"))
+            .andExpect(status().isForbidden());
+        // a token without the cookie it came from
+        mockMvc.perform(delete(REST).session(login.session).header(WebSecurityConfig.CSRF_HEADER, login.cookie.getValue()))
+            .andExpect(status().isForbidden());
+    }
+
+    private record SwaggerUiLogin(MockHttpSession session, Cookie cookie) {}
+
+    /**
+     * Logs in as a browser does, with the token from the XSRF-TOKEN cookie, and returns the session and the cookie
+     * written after the login, which holds a new token.
+     */
+    private SwaggerUiLogin loginWithCookieToken() throws Exception
+    {
+        Cookie before = csrfCookie(mockMvc.perform(get("/status")).andReturn());
+        MvcResult result = mockMvc.perform(post("/j_spring_security_check").cookie(before)
+                .param("j_username", USER).param("j_password", PASSWORD).param("_csrf", before.getValue()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/flows"))
+            .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        Cookie after = csrfCookie(mockMvc.perform(get(REST).session(session)).andExpect(status().isOk()).andReturn());
+        assertNotEquals("the login changes the token", before.getValue(), after.getValue());
+        return new SwaggerUiLogin(session, after);
+    }
+
+    private static Cookie csrfCookie(MvcResult result)
+    {
+        Cookie cookie = result.getResponse().getCookie(WebSecurityConfig.CSRF_COOKIE);
+        assertNotNull("the response writes the XSRF-TOKEN cookie", cookie);
+        return cookie;
     }
 
     @Test

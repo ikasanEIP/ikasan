@@ -375,7 +375,8 @@ flowchart LR
 - **Security.** One filter chain serves the console and the REST API
   ([WebSecurityConfig](ikasaneip/rest/rest-module/src/main/java/org/ikasan/rest/module/security/WebSecurityConfig.java)):
   form login with a session for people, HTTP Basic on every request for machine clients such as the Dashboard, and a
-  CSRF token for requests that change state and are authenticated by the session. Each REST endpoint needs the read,
+  CSRF token for requests that change state and are authenticated by the session. The token is in the console's pages
+  and in the `XSRF-TOKEN` cookie, which Swagger UI reads, so a logged-in user can call the API from Swagger UI. Each REST endpoint needs the read,
   write or admin level (`@IkasanRead`, `@IkasanWrite`, `@IkasanAdmin`), described in the
   [REST readme](ikasaneip/rest/rest-module/readme.md#authorisation-levels).
 - **Dashboard and Enterprise Scheduler.** These are documented in [ikasaneip/visualisation](ikasaneip/visualisation/readme.md);
