@@ -1,0 +1,42 @@
+# Sets up the JDK and the Maven version that the Ikasan build uses, with the local Maven repository cached.
+# Used by the jobs in build.yml and integration-tests.yml, after actions/checkout.
+name: Set up the Ikasan build
+description: Install a Temurin JDK and Maven, and cache the local Maven repository
+
+inputs:
+  java-version:
+    description: The JDK version to install
+    required: true
+  maven-version:
+    description: The Maven version to install
+    required: false
+    default: 3.9.16
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+        cache: maven
+
+    - name: Cache Maven ${{ inputs.maven-version }}
+      id: maven-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/apache-maven-${{ inputs.maven-version }}
+        key: apache-maven-${{ inputs.maven-version }}
+
+    - name: Install Maven ${{ inputs.maven-version }}
+      if: steps.maven-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MAVEN_VERSION: ${{ inputs.maven-version }}
+      run: curl -fsSL "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" | tar zxf - -C "$HOME"
+
+    - name: Put Maven on the PATH
+      shell: bash
+      env:
+        MAVEN_VERSION: ${{ inputs.maven-version }}
+      run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
