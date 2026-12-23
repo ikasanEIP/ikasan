@@ -237,8 +237,8 @@
     </issueManagement>
     <!-- CI Server -->
     <ciManagement>
-        <system>travis-ci</system>
-        <url>https://travis-ci.org/github/ikasanEIP/ikasan/</url>
+        <system>GitHub Actions</system>
+        <url>https://github.com/ikasanEIP/ikasan/actions</url>
     </ciManagement>
     <!-- Repositories required for Ikasan modules -->
     <!-- Plugin repositories -->
@@ -371,13 +371,12 @@
         <repository>
             <id>ikasaneip-releases</id>
             <name>Ikasan EIP Releases Repository</name>
-            <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
+            <url>https://ossrh-staging-api.central.sonatype.com/service/local/staging/deploy/maven2/</url>
         </repository>
         <snapshotRepository>
             <id>ikasaneip-snapshots</id>
             <name>Ikasan EIP Snapshot Repository</name>
-            <!--url>http://oss.sonatype.org/content/repositories/ikasaneip-snapshots/</url -->
-            <url>https://oss.sonatype.org/content/repositories/snapshots/</url>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
         </snapshotRepository>
     </distributionManagement>
 
@@ -702,16 +701,12 @@
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.sonatype.plugins</groupId>
-                        <artifactId>nexus-staging-maven-plugin</artifactId>
-                        <version>1.6.13</version>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.8.0</version>
                         <extensions>true</extensions>
                         <configuration>
-                            <!-- The Base URL of Nexus instance where we want to stage -->
-                            <nexusUrl>https://oss.sonatype.org/</nexusUrl>
-                            <!-- The server "id" element from settings to use authentication from -->
-                            <serverId>ikasaneip-releases</serverId>
-                            <autoReleaseAfterClose />
+                                <publishingServerId>ikasaneip-releases</publishingServerId>
                         </configuration>
                     </plugin>
 

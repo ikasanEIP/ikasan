@@ -1,4 +1,4 @@
-[../](../../../Readme.md)
+[../](../../../README.md)
 ![Ikasan](quickstart-images/Ikasan-title-transparent.png)
 # Release Instructions
 The following are the standard instructions for an Ikasan binary release.
@@ -38,15 +38,16 @@ The following are the standard instructions for an Ikasan binary release.
     git tag --list
     git push origin ikasaneip-3.3.0
    ``` 
-   This new tag will be picked up by Travis and built and deployed to OSS.
+   This new tag is picked up by the [Build](../../../.github/workflows/build.yml) workflow in GitHub Actions, which
+   builds it and then signs it and uploads it to the Central Portal (the "Release to Maven Central" job).
+   The tagged commit must contain `.github/workflows/build.yml`, as GitHub Actions runs the workflow from the tagged commit.
 
-- Check Travis for successful build and deploy
+- Check the Build run for the tag at https://github.com/ikasanEIP/ikasan/actions for a successful build and release.
 
-- Check Sonotype OSS for the created Ikasan staging repository.
-    Open in a browser and login to https://oss.sonatype.org/index.html#welcome
-    Select Staging Repositories and find the Ikasan repository
-    If not already closed, close it
-    Finally select release
+- Publish the release in the Central Portal. The upload is not published automatically.
+    Open in a browser and login to https://central.sonatype.com/publishing/deployments
+    Find the Ikasan deployment and check it has passed validation
+    Finally select Publish
  
 - Update to the next SNAPSHOT version
    Update references in pom.xmls
