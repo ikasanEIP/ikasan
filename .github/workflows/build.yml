@@ -1,5 +1,5 @@
 # The main build: compile and run the CI tests on every push and pull request, then
-#  - deploy the snapshot to OSS on a push to the release branch, and
+#  - deploy the snapshot to OSS on a push to a 5.x release-line branch (5.1.x, 5.2.x, ...), and
 #  - sign and release to Maven Central on an ikasaneip-* tag.
 # The slower tests (console browser, archetype and sample tests) run in integration-tests.yml.
 #
@@ -55,7 +55,8 @@ jobs:
   deploy-snapshot:
     name: Deploy snapshot to OSS
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/5.1.x'
+    # Release lines are named <major>.<minor>.x. Branches such as 5.0.x-jdk25 do not end in .x and are not deployed.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/5.') && endsWith(github.ref, '.x')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
