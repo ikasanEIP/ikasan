@@ -2952,8 +2952,7 @@
             <dependency>
                 <groupId>org.apache.kafka</groupId>
                 <artifactId>kafka-clients</artifactId>
-                <version>${version.kafka.core}</version>
-                <classifier>test</classifier>
+                <version>${version.kafka.core}</version><classifier>test-fixtures</classifier>
                 <scope>test</scope>
             </dependency>
 
