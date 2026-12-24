@@ -140,6 +140,11 @@ public class JsonFlowMetaDataProvider implements FlowMetaDataProvider<String>
         }
         else if ( flowElement.getFlowComponent() instanceof Splitter )
         {
+            // a concurrent splitter can have a sub-flow, with or without a default transition
+            if ( flowElement.getTransition(FlowElement.SUBFLOW_TRANSITION_NAME) != null )
+            {
+                return manageMultiTransitionComponent(flowMetaData, flowElement, Splitter.class.getName(), triggers);
+            }
             return manageSingleTransitionComponent(flowMetaData, flowElement, Splitter.class.getName(), triggers);
         }
         else if ( flowElement.getFlowComponent() instanceof Filter )

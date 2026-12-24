@@ -43,7 +43,9 @@ package org.ikasan.builder;
 import org.ikasan.spec.flow.FlowElement;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Default route implemnetation.
@@ -54,6 +56,9 @@ public class RouteImpl implements Route
 {
     List<FlowElement> flowElements;
     List<Route> nestedRoutes;
+
+    /** sub-flows by the flow element they belong to */
+    private final Map<FlowElement, Route> subFlows = new IdentityHashMap<>();
 
     RouteImpl(List<FlowElement> flowElements)
     {
@@ -71,6 +76,15 @@ public class RouteImpl implements Route
         this.flowElements = new ArrayList<>(existingRoute.getFlowElements());
 
         this.nestedRoutes = new ArrayList<>(existingRoute.getNestedRoutes());
+
+        for(FlowElement flowElement:this.flowElements)
+        {
+            Route subFlow = existingRoute.getSubFlow(flowElement);
+            if(subFlow != null)
+            {
+                this.subFlows.put(flowElement, subFlow);
+            }
+        }
     }
 
     @Override
@@ -98,6 +112,24 @@ public class RouteImpl implements Route
     @Override
     public List<Route> getNestedRoutes() {
         return nestedRoutes;
+    }
+
+    @Override
+    public void addFlowElement(FlowElement flowElement, Route subFlow)
+    {
+        if(subFlow == null || subFlow.getFlowElements().isEmpty())
+        {
+            throw new IllegalArgumentException("sub-flow of [" + flowElement.getComponentName() + "] must have at least one component");
+        }
+
+        this.flowElements.add(flowElement);
+        this.subFlows.put(flowElement, subFlow);
+    }
+
+    @Override
+    public Route getSubFlow(FlowElement flowElement)
+    {
+        return this.subFlows.get(flowElement);
     }
 
 }

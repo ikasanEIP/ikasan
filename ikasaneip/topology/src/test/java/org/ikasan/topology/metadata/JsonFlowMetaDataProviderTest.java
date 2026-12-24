@@ -346,6 +346,46 @@ public class JsonFlowMetaDataProviderTest
         return flow;
     }
 
+    @Test
+    public void test_concurrent_splitter_sub_flow_is_described()
+    {
+        assertConcurrentSplitterTransitions(Map.of(FlowElement.SUBFLOW_TRANSITION_NAME, "Sub Flow Producer",
+            FlowElement.DEFAULT_TRANSITION_NAME, "Main Flow Producer"));
+    }
+
+    @Test
+    public void test_concurrent_splitter_with_only_a_sub_flow_is_described()
+    {
+        assertConcurrentSplitterTransitions(Map.of(FlowElement.SUBFLOW_TRANSITION_NAME, "Sub Flow Producer"));
+    }
+
+    private void assertConcurrentSplitterTransitions(Map<String, String> producerNames)
+    {
+        Map<String, FlowElement> transitions = new HashMap<>();
+        producerNames.forEach((transition, name) -> transitions.put(transition, new TestFlowElement(new TestProducer(), name, name, null)));
+        FlowElement splitter = new TestFlowElement(new TestSplitter(), "Test Splitter", "Test Splitter Description", transitions);
+        Map<String, FlowElement> consumerTransitions = new HashMap<>();
+        consumerTransitions.put(FlowElement.DEFAULT_TRANSITION_NAME, splitter);
+        FlowElement consumer = new TestFlowElement(new ConfiguredConsumer(), "Test Consumer", "Test Consumer Description", consumerTransitions);
+        Flow flow = new TestFlow("Flow Name", "Module Name", new TestFlowConfiguration(consumer));
+        flow.setTriggerService(triggerService);
+        mockery.checking(new Expectations()
+        {
+            {
+                exactly(1).of(triggerService).getTriggers("Module Name","Flow Name");
+                will(returnValue(new HashMap<>()));
+            }
+        });
+
+        JsonFlowMetaDataProvider provider = new JsonFlowMetaDataProvider();
+        FlowMetaData flowMetaData = provider.deserialiseFlow(provider.describeFlow(flow, null));
+
+        Map<String, String> described = new HashMap<>();
+        flowMetaData.getTransitions().stream().filter(transition -> "Test Splitter".equals(transition.getFrom()))
+            .forEach(transition -> described.put(transition.getName(), transition.getTo()));
+        assertEquals(producerNames, described);
+    }
+
     private Flow createMultiRecipientListFlow()
     {
         FlowElement producer = new TestFlowElement(new TestProducer(), "Test Producer"

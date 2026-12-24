@@ -3,34 +3,77 @@
 
 ### Purpose
 
-<img src="../../developer/docs/quickstart-images/splitter.png" width="200px" align="left">Splits incoming event into a multiple events returned as a single list. Each event in the list can be processed concurrently by the downstream components.
-NOTE: At present it is not possible to wiretap components executed post concurrent splitter. This is fixed in IkasanESB 3.3.0.
+<img src="../../developer/docs/quickstart-images/splitter.png" width="200px" align="left">Splits an incoming event into a list of events, and invokes the components after the splitter for each of them concurrently. Any splitter component can be used: it is the way it is added to the flow that makes it concurrent.
 
 
 ### Pattern
+
+A concurrent splitter has one or both of these transitions:
+
+| Transitions | What happens |
+| --- | --- |
+| sub-flow and default | Each split goes through the sub-flow on its own thread. Once all the splits have completed the sub-flow, the flow continues with the components after the splitter, on the thread of the consumer. |
+| sub-flow only | Each split goes through the sub-flow on its own thread, and the flow ends once all have completed it. |
+| default only | Everything after the splitter is the sub-flow: it is invoked for each split on its own thread, and the flow ends once all have completed. |
+
+If a split fails, the splits that have not completed are cancelled and the exception goes to the exception resolver of the flow, as for any other component. Splits complete in any order.
 
 ### Invoker Configuration
 
 #### Configuration Options
 | Option | Type | Purpose |
 | --- | --- | --- |
-| sendSplitsAsSinglePayload | boolean | Whether the split events shold be processed as individual events or as a single List of events |
-| concurrentThreads | int | Number of concurrent threads available to process the split events  |
+| concurrentThreads | int | Number of threads available to process the splits. The default is 5. |
+| sendSplitsAsSinglePayload | boolean | Whether the components after the sub-flow are invoked once with the list of splits (`true`), or once for each split (`false`, the default). It has no effect without both a sub-flow and components after it. |
 
-#### Sample Usage
-The sample below defines a simple module with one flow that translates an attribute on a map message to an Object. 
+#### Sample Usage: with a sub-flow
+The sub-flow is a route, built with a `RouteBuilder`. The components after the splitter are optional: without them, call `build()` straight after `concurrentSplitter`.
+
 ````java
      public Flow getFlow(ModuleBuilder moduleBuilder, ComponentBuilder componentBuilder)
      {
-         FlowBuilder flowBuilder = moduleBuilder.getFlowBuilder("Flow");
-         return flowBuilder.withDescription("Flow description")
-             .consumer("consumer", componentBuilder.scheduledConsumer().setCronExpression("0/5 * * * * ?").setConfiguredResourceId("configuredResourceId")
-                 .setScheduledJobGroupName("scheduledJobGroupName").setScheduledJobName("scheduledJobName").build())
-             .concurrentSplitter("splitterName", componentBuilder.listSplitter(), 
-                 org.ikasan.builder.invoker.Configuration.concurrentSplitterInvoker().setConcurrentThreads(5))
-             .producer("producer", new MyProducer()).build();
+         return moduleBuilder.getFlowBuilder("Flow").withDescription("Flow description")
+             .consumer("consumer", componentBuilder.jmsConsumer() /* ... */ .build())
+             .concurrentSplitter("splitter", new MySplitter(),
+                 org.ikasan.builder.invoker.Configuration.concurrentSplitterInvoker().setConcurrentThreads(5).withSendSplitsAsSinglePayload(true),
+                 builderFactory.getRouteBuilder()
+                     .converter("splitConverter", new MyConverter())
+                     .producer("splitProducer", new MyProducer()))
+             .producer("producer", new MyJoinedProducer()).build();
      }
+````
 
- ````
+- The sub-flow has to end with a producer, or with a concurrent splitter that has its own sub-flow. Like any other route, it cannot end with a converter, translator or filter.
+- The payload a split has at the end of its sub-flow is the one passed on to the components after the splitter.
+- The names of the components in a sub-flow have to be unique in the flow.
 
+The "Scheduled Flow" of the [builder pattern sample](../../sample/spring-boot/builder-pattern) uses a sub-flow.
 
+#### Sample Usage: without a sub-flow
+Everything after the splitter, here the converter and the producer, is invoked for each split concurrently.
+
+````java
+         flowBuilder.withDescription("Flow description")
+             .consumer("consumer", consumer)
+             .concurrentSplitter("splitter", componentBuilder.listSplitter(),
+                 org.ikasan.builder.invoker.Configuration.concurrentSplitterInvoker().setConcurrentThreads(5))
+             .converter("converter", new MyConverter())
+             .producer("producer", new MyProducer()).build();
+````
+
+### Threads
+
+The threads are created when the flow starts and released when it stops, including when a recovery stops and restarts the flow. A change to `concurrentThreads` therefore takes effect the next time the flow is started. The threads are named `<module>-<flow>-<splitter>-split-<number>`.
+
+When the flow stops, splits that are still running have 10 seconds to complete before they are interrupted.
+
+Components in the sub-flow are invoked by several threads at the same time, so they have to be thread-safe.
+
+### Transactions and wiretaps
+
+The splits do not run on the thread of the consumer, so they are not part of its transaction. Anything the sub-flow writes, sends or acknowledges stays done if the flow later fails and rolls back, and is done again if the event is retried.
+
+This includes wiretaps on the components of the sub-flow. Each one is also written with its own database connection, which has two consequences:
+
+- **Size the connection pool for them.** Allow for at least as many connections as there are split threads and consumers running at the same time across the flows of the module, with the `datasource.max.pool.size` property (8 by default). A wiretap that cannot get a connection waits, 30 seconds by default, and is then lost, with only an error in the log.
+- **Avoid wiretaps on sub-flows that do very little work for each split**, above all with a remote database, as writing the wiretap can take longer than the work itself.

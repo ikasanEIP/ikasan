@@ -62,6 +62,7 @@ public interface ExclusionFlowConfiguration
     public FlowElement<?> getLeadFlowElement();
 
     public List<FlowElement<?>> getFlowElements();
+    public List<FlowElement<?>> getManagedInvokerFlowElements();
     public List<FlowElement<?>> getFlowElementInvokerConfiguredResources();
     public List<FlowElement<ManagedResource>> getManagedResourceFlowElements();
     public List<FlowElement<ConfiguredResource>> getConfiguredResourceFlowElements();
