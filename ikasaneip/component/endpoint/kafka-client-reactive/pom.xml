@@ -161,7 +161,7 @@
         <dependency>
             <groupId>org.apache.kafka</groupId>
             <artifactId>kafka-clients</artifactId>
-            <classifier>test</classifier>
+            <classifier>test-fixtures</classifier>
             <scope>test</scope>
         </dependency>
 
