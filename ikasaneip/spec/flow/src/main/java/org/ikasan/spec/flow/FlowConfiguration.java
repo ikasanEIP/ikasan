@@ -70,6 +70,16 @@ public interface FlowConfiguration
      */
     public List<ManagedService> getManagedServices();
     public List<FlowElement<ManagedResource>> getManagedResourceFlowElements();
+
+    /**
+     * Getter for the flow elements whose invoker is started and stopped with the flow.
+     * @return flow elements with an invoker that is a ManagedFlowElementInvoker
+     */
+    default List<FlowElement<?>> getManagedInvokerFlowElements()
+    {
+        return List.of();
+    }
+
     public List<FlowElement<?>> getFlowElementInvokerConfiguredResources();
     public List<FlowElement<ConfiguredResource>> getConfiguredResourceFlowElements();
     public List<FlowElement<ConfiguredResource>> getDynamicConfiguredResourceFlowElements();

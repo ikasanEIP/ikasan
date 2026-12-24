@@ -630,6 +630,38 @@ public class VisitingInvokerFlow<ID> implements Flow, EventListener<FlowEvent<?,
         {
             stopManagedResourceFlowElements(this.exclusionFlowConfiguration.getManagedResourceFlowElements());
         }
+
+        stopManagedInvokers(this.flowConfiguration.getManagedInvokerFlowElements());
+        if(this.exclusionFlowConfiguration != null)
+        {
+            stopManagedInvokers(this.exclusionFlowConfiguration.getManagedInvokerFlowElements());
+        }
+    }
+
+    /**
+     * Start the invokers that hold resources for as long as the flow is running.
+     *
+     * @param flowElements the flow elements with such an invoker
+     */
+    private void startManagedInvokers(List<FlowElement<?>> flowElements)
+    {
+        for(FlowElement<?> flowElement:flowElements)
+        {
+            ((ManagedFlowElementInvoker)flowElement.getFlowElementInvoker()).start(this.moduleName, this.name, flowElement);
+        }
+    }
+
+    /**
+     * Stop the invokers that hold resources for as long as the flow is running.
+     *
+     * @param flowElements the flow elements with such an invoker
+     */
+    private void stopManagedInvokers(List<FlowElement<?>> flowElements)
+    {
+        for(FlowElement<?> flowElement:flowElements)
+        {
+            ((ManagedFlowElementInvoker)flowElement.getFlowElementInvoker()).stop();
+        }
     }
 
     private void stopManagedResourceFlowElements(List<FlowElement<ManagedResource>> flowElements) {
@@ -649,8 +681,11 @@ public class VisitingInvokerFlow<ID> implements Flow, EventListener<FlowEvent<?,
      */
     protected void startManagedResources()
     {
+        startManagedInvokers(this.flowConfiguration.getManagedInvokerFlowElements());
         if(this.exclusionFlowConfiguration != null)
         {
+            startManagedInvokers(this.exclusionFlowConfiguration.getManagedInvokerFlowElements());
+
             List<FlowElement<ManagedResource>> exclusionFlowElements = this.exclusionFlowConfiguration.getManagedResourceFlowElements();
             startManagedResourceFlowElements(exclusionFlowElements);
         }

@@ -103,11 +103,13 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Set;
 
 /**
  * A simple Flow builder.
@@ -664,6 +666,19 @@ public class FlowBuilder implements ApplicationContextAware
 
     protected FlowElement connectElements(List<FlowElement> flowElements, Map<String, FlowElement> transitions)
     {
+        return connectElements(flowElements, transitions, Map.of());
+    }
+
+    /**
+     * Connect the elements of a route.
+     *
+     * @param flowElements the elements of the route in order
+     * @param transitions the transitions of the router or sequencer that ends the route, null if there isn't one
+     * @param subFlows the first element of the sub-flow by the concurrent splitter element it belongs to
+     * @return the first element of the route
+     */
+    private FlowElement connectElements(List<FlowElement> flowElements, Map<String, FlowElement> transitions, Map<FlowElement, FlowElement> subFlows)
+    {
         int count = flowElements.size();
         FlowElement nextFlowElement = null;
 
@@ -767,6 +782,20 @@ public class FlowBuilder implements ApplicationContextAware
                     flowElement.getFlowElementInvoker(),
                     nextFlowElement);
             }
+            else if (subFlows.containsKey(flowElement))
+            {
+                Map<String, FlowElement> splitterTransitions = new LinkedHashMap<>();
+                splitterTransitions.put(FlowElement.SUBFLOW_TRANSITION_NAME, subFlows.get(flowElement));
+                if (nextFlowElement != null)
+                {
+                    splitterTransitions.put(FlowElement.DEFAULT_TRANSITION_NAME, nextFlowElement);
+                }
+
+                nextFlowElement = new FlowElementImpl(
+                    flowElement.getComponentName(),
+                    this.aopProxyProvider.applyPointcut(flowElement.getComponentName(), flowElement.getFlowComponent()),
+                    flowElement.getFlowElementInvoker(), splitterTransitions);
+            }
             else
             {
                 nextFlowElement = new FlowElementImpl(
@@ -833,6 +862,22 @@ public class FlowBuilder implements ApplicationContextAware
     {
         List<FlowElement> flowElements = route.getFlowElements();
 
+        Map<FlowElement, FlowElement> subFlows = new IdentityHashMap<>();
+        for(FlowElement flowElement:flowElements)
+        {
+            if(flowElement.getFlowElementInvoker() instanceof ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker)
+            {
+                // the route builder does not know the flow, so cannot apply this to the splitters it creates
+                applyFlowElementInvokerConfiguration(flowName, flowElement.getComponentName(), concurrentSplitterFlowElementInvoker.getConfiguration());
+            }
+
+            Route subFlow = route.getSubFlow(flowElement);
+            if(subFlow != null)
+            {
+                subFlows.put(flowElement, connectElements(subFlow));
+            }
+        }
+
         if(route.getNestedRoutes().size() > 0)
         {
             Map<String,FlowElement> transitions = new LinkedHashMap<>();
@@ -860,15 +905,64 @@ public class FlowBuilder implements ApplicationContextAware
                 }
             }
 
-            return connectElements(flowElements, transitions);
+            return connectElements(flowElements, transitions, subFlows);
         }
 
-        return connectElements(flowElements, null); // TODO - better way of managing this?
+        return connectElements(flowElements, null, subFlows); // TODO - better way of managing this?
     }
 
     protected Flow _build(Route _route)
     {
+        validateSubFlowComponentNames(_route);
         return _build( connectElements(_route) );
+    }
+
+    /**
+     * Configurations and wiretaps are found by component name, so a component in a sub-flow cannot share its name with
+     * any other component in the flow.
+     *
+     * @param route the route of the whole flow
+     */
+    private void validateSubFlowComponentNames(Route route)
+    {
+        List<String> names = new ArrayList<>();
+        Set<String> subFlowNames = new LinkedHashSet<>();
+        collectComponentNames(route, false, names, subFlowNames);
+        for(String subFlowName:subFlowNames)
+        {
+            if(Collections.frequency(names, subFlowName) > 1)
+            {
+                throw new IllegalArgumentException("Component name [" + subFlowName + "] in a sub-flow of flow [" + flowName
+                    + "] is used more than once in the flow. Component names must be unique");
+            }
+        }
+    }
+
+    private void collectComponentNames(Route route, boolean inSubFlow, List<String> names, Set<String> subFlowNames)
+    {
+        for(FlowElement flowElement:route.getFlowElements())
+        {
+            Object component = flowElement.getFlowComponent();
+            if( !(component instanceof When || component instanceof Otherwise || component instanceof SequenceName) )
+            {
+                names.add(flowElement.getComponentName());
+                if(inSubFlow)
+                {
+                    subFlowNames.add(flowElement.getComponentName());
+                }
+            }
+
+            Route subFlow = route.getSubFlow(flowElement);
+            if(subFlow != null)
+            {
+                collectComponentNames(subFlow, true, names, subFlowNames);
+            }
+        }
+
+        for(Route nestedRoute:route.getNestedRoutes())
+        {
+            collectComponentNames(nestedRoute, inSubFlow, names, subFlowNames);
+        }
     }
 
     Flow _build(FlowElement headFlowElement)
@@ -1240,8 +1334,7 @@ public class FlowBuilder implements ApplicationContextAware
 
         public PrimaryRouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration)
         {
-            ExecutorService executorService = Executors.newFixedThreadPool(concurrentSplitterInvokerConfiguration.getConcurrentThreads());
-            ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker(executorService);
+            ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker();
             applyFlowElementInvokerConfiguration(flowName, name, concurrentSplitterInvokerConfiguration);
             concurrentSplitterFlowElementInvoker.setConfiguration(concurrentSplitterInvokerConfiguration);
             this.route.addFlowElement(new FlowElementImpl(name, splitter, concurrentSplitterFlowElementInvoker));
@@ -1256,6 +1349,67 @@ public class FlowBuilder implements ApplicationContextAware
         public PrimaryRouteBuilder concurrentSplitter(String name, Builder<Splitter> concurrentSplitterBuilder, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder)
         {
             return this.concurrentSplitter(name, concurrentSplitterBuilder.build(), concurrentSplitterInvokerConfigurationBuilder.build());
+        }
+
+        /**
+         * Add a concurrent splitter with a sub-flow. Each split is invoked through the sub-flow concurrently. Once all the
+         * splits are through it, the flow continues with the components after the splitter, if there are any.
+         *
+         * @param name the name of the splitter
+         * @param splitter the splitter
+         * @param concurrentSplitterInvokerConfiguration the configuration, such as the number of concurrent threads
+         * @param subFlow the route each split is invoked through
+         * @return this builder
+         */
+        public PrimaryRouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration, Route subFlow)
+        {
+            ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker();
+            applyFlowElementInvokerConfiguration(flowName, name, concurrentSplitterInvokerConfiguration);
+            concurrentSplitterFlowElementInvoker.setConfiguration(concurrentSplitterInvokerConfiguration);
+            this.route.addFlowElement(new FlowElementImpl(name, splitter, concurrentSplitterFlowElementInvoker), subFlow);
+            return this;
+        }
+
+        public PrimaryRouteBuilder concurrentSplitter(String name, Splitter splitter, Route subFlow)
+        {
+            return this.concurrentSplitter(name, splitter, new ConcurrentSplitterInvokerConfiguration(), subFlow);
+        }
+
+        public PrimaryRouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, Route subFlow)
+        {
+            return this.concurrentSplitter(name, splitterBuilder.build(), subFlow);
+        }
+
+        public PrimaryRouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder, Route subFlow)
+        {
+            return this.concurrentSplitter(name, splitter, concurrentSplitterInvokerConfigurationBuilder.build(), subFlow);
+        }
+
+        public PrimaryRouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration, Route subFlow)
+        {
+            return this.concurrentSplitter(name, splitterBuilder.build(), concurrentSplitterInvokerConfiguration, subFlow);
+        }
+
+        public PrimaryRouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder, Route subFlow)
+        {
+            return this.concurrentSplitter(name, splitterBuilder.build(), concurrentSplitterInvokerConfigurationBuilder.build(), subFlow);
+        }
+
+        /**
+         * Build a flow which ends with a concurrent splitter that has a sub-flow. Any other flow is built from its last
+         * component, for example the producer.
+         *
+         * @return the flow
+         */
+        public Flow build()
+        {
+            List<FlowElement> flowElements = this.route.getFlowElements();
+            if(flowElements.isEmpty() || this.route.getSubFlow(flowElements.get(flowElements.size() - 1)) == null)
+            {
+                throw new IllegalStateException("Only a concurrent splitter with a sub-flow can be built without a component after it");
+            }
+
+            return _build(this.route);
         }
 
         public PrimaryRouteBuilder filter(String name, Filter filter)

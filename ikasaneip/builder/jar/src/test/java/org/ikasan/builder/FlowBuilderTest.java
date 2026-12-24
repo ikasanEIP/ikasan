@@ -66,6 +66,7 @@ import org.ikasan.spec.event.EventFactory;
 import org.ikasan.spec.exclusion.ExclusionService;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.flow.FlowElement;
+import org.ikasan.spec.flow.FlowEvent;
 import org.ikasan.spec.flow.FlowInvocationContextListener;
 import org.ikasan.spec.resubmission.ResubmissionEventFactory;
 import org.ikasan.spec.resubmission.ResubmissionService;
@@ -84,6 +85,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * This test class supports the <code>FlowBuilder</code> class.
@@ -2170,6 +2172,135 @@ public class FlowBuilderTest
                 .build();
     }
 
+    /**
+     * Everything after a concurrent splitter without a sub-flow is invoked for each split.
+     */
+    @Test
+    public void test_concurrentSplitter_without_subFlow_invokes_an_event()
+    {
+        RecordingProducer recordingProducer = new RecordingProducer();
+        invokeOneEvent( concurrentSplitterFlow().concurrentSplitter("splitter", listSplitter())
+            .converter("converter", payload -> payload + "-converted")
+            .producer("producer", recordingProducer).build() );
+
+        Assert.assertEquals(Set.of("one-converted", "two-converted", "three-converted"), Set.copyOf(recordingProducer.getRecorded()));
+        Assert.assertEquals(3, recordingProducer.getRecorded().size());
+    }
+
+    /**
+     * Each split is invoked through the sub-flow, then the splits are joined for the rest of the flow.
+     */
+    @Test
+    public void test_concurrentSplitter_with_subFlow_invokes_an_event()
+    {
+        RecordingProducer subFlowProducer = new RecordingProducer();
+        RecordingProducer recordingProducer = new RecordingProducer();
+        Flow flow = concurrentSplitterFlow()
+            .concurrentSplitter("splitter", listSplitter(), Configuration.concurrentSplitterInvoker().setConcurrentThreads(3).withSendSplitsAsSinglePayload(true),
+                ikasanApplication.getBuilderFactory().getRouteBuilder()
+                    .converter("subFlowConverter", payload -> payload + "-converted")
+                    .producer("subFlowProducer", subFlowProducer))
+            .producer("producer", recordingProducer).build();
+
+        FlowElement<?> splitterElement = flow.getFlowElement("splitter");
+        Assert.assertEquals("subFlowConverter", splitterElement.getTransition(FlowElement.SUBFLOW_TRANSITION_NAME).getComponentName());
+        Assert.assertEquals("producer", splitterElement.getTransition(FlowElement.DEFAULT_TRANSITION_NAME).getComponentName());
+        Assert.assertEquals(5, flow.getFlowElements().size());
+
+        invokeOneEvent(flow);
+        Set<String> converted = Set.of("one-converted", "two-converted", "three-converted");
+        Assert.assertEquals(3, subFlowProducer.getRecorded().size());
+        Assert.assertEquals(converted, Set.copyOf(subFlowProducer.getRecorded()));
+        Assert.assertEquals(1, recordingProducer.getRecorded().size());
+        Assert.assertEquals(converted, Set.copyOf((List)recordingProducer.getRecorded().get(0)));
+    }
+
+    @Test
+    public void test_concurrentSplitter_with_subFlow_can_end_the_flow()
+    {
+        RecordingProducer subFlowProducer = new RecordingProducer();
+        Flow flow = concurrentSplitterFlow()
+            .concurrentSplitter("splitter", listSplitter(),
+                ikasanApplication.getBuilderFactory().getRouteBuilder().producer("subFlowProducer", subFlowProducer))
+            .build();
+
+        Assert.assertNull(flow.getFlowElement("splitter").getTransition(FlowElement.DEFAULT_TRANSITION_NAME));
+        invokeOneEvent(flow);
+        Assert.assertEquals(Set.of("one", "two", "three"), Set.copyOf(subFlowProducer.getRecorded()));
+    }
+
+    /**
+     * A sub-flow within the route of a router.
+     */
+    @Test
+    public void test_concurrentSplitter_with_subFlow_in_a_nested_route()
+    {
+        RecordingProducer subFlowProducer = new RecordingProducer();
+        BuilderFactory builderFactory = ikasanApplication.getBuilderFactory();
+        Flow flow = concurrentSplitterFlow()
+            .singleRecipientRouter("router", payload -> "split")
+            .when("split", builderFactory.getRouteBuilder()
+                .concurrentSplitter("splitter", listSplitter(), builderFactory.getRouteBuilder().producer("subFlowProducer", subFlowProducer))
+                .build())
+            .otherwise(builderFactory.getRouteBuilder().producer("otherwiseProducer", new RecordingProducer()));
+
+        invokeOneEvent(flow);
+        Assert.assertEquals(Set.of("one", "two", "three"), Set.copyOf(subFlowProducer.getRecorded()));
+    }
+
+    @Test
+    public void test_concurrentSplitter_subFlow_component_name_must_be_unique_in_the_flow()
+    {
+        IllegalArgumentException e = Assert.assertThrows(IllegalArgumentException.class, () -> concurrentSplitterFlow()
+            .concurrentSplitter("splitter", listSplitter(),
+                ikasanApplication.getBuilderFactory().getRouteBuilder().producer("producer", producer))
+            .producer("producer", producer).build());
+        Assert.assertTrue(e.getMessage(), e.getMessage().contains("[producer]"));
+    }
+
+    @Test
+    public void test_build_without_a_last_component_is_refused()
+    {
+        Assert.assertThrows(IllegalStateException.class, () -> concurrentSplitterFlow().converter("converter", converter).build());
+        Assert.assertThrows(IllegalStateException.class, () -> concurrentSplitterFlow().concurrentSplitter("splitter", listSplitter()).build());
+    }
+
+    private Splitter<List<String>, String> listSplitter()
+    {
+        return payloads -> payloads;
+    }
+
+    private FlowBuilder.PrimaryRouteBuilder concurrentSplitterFlow()
+    {
+        BuilderFactory builderFactory = ikasanApplication.getBuilderFactory();
+        return builderFactory.getFlowBuilder("moduleName", "concurrentSplitterFlow")
+            .consumer("consumer", builderFactory.getComponentBuilder().eventGeneratingConsumer()
+                .setEndpointEventProvider(new ListEventsEndpointEndProvider()).build());
+    }
+
+    /** The consumer stops itself after the one event it provides. */
+    private void invokeOneEvent(Flow flow)
+    {
+        flow.start();
+        try
+        {
+            for(int i = 0; i < 200 && flow.isRunning(); i++)
+            {
+                Thread.sleep(100);
+            }
+            Assert.assertFalse("consumer should have stopped after its event", flow.isRunning());
+            Assert.assertEquals("stopped", flow.getState());
+        }
+        catch(InterruptedException e)
+        {
+            throw new RuntimeException(e);
+        }
+        finally
+        {
+            flow.stop();
+        }
+    }
+
     class ListEventsEndpointEndProvider implements EndpointEventProvider<List<String>>
     {
         List<List<String>> events = new ArrayList<List<String>>();
@@ -2201,12 +2332,14 @@ public class FlowBuilderTest
 
     class RecordingProducer implements Producer
     {
-        List<Object> recorded = new ArrayList<Object>();
+        // splits are recorded concurrently
+        List<Object> recorded = Collections.synchronizedList(new ArrayList<Object>());
 
         @Override
         public void invoke(Object payload) throws EndpointException
         {
-            recorded.add(payload);
+            // a producer that accepts any object is given the event rather than its payload
+            recorded.add(payload instanceof FlowEvent flowEvent ? flowEvent.getPayload() : payload);
         }
 
         public List getRecorded()

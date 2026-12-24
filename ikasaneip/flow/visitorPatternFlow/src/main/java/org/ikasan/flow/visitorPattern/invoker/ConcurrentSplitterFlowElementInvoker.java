@@ -55,38 +55,71 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A default implementation of the FlowElementInvoker for a concurrent splitter
  *
  * This invokes a subFlow concurrently, using an ExecutorService, for each element of the resulting split,
- * then continues with the main flow in the current thread
+ * then continues with the main flow in the current thread.
+ *
+ * The subFlow and the main flow are the 'subFlow' and 'default' transitions of the flow element. With only a 'subFlow'
+ * transition the flow ends once all the splits have been through the subFlow. With only a 'default' transition
+ * everything after the splitter is the subFlow.
+ *
+ * The threads are created when the flow starts and released when it stops.
  *
  * @author Ikasan Development Team
  */
 @SuppressWarnings("unchecked")
-public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInvoker<ConcurrentSplitterInvokerConfiguration> implements FlowElementInvoker<Splitter>, ManagedService
+public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInvoker<ConcurrentSplitterInvokerConfiguration>
+    implements FlowElementInvoker<Splitter>, ManagedFlowElementInvoker, ManagedService
 {
     /** logger instance */
     private static Logger logger = LoggerFactory.getLogger(ConcurrentSplitterFlowElementInvoker.class);
 
-    /** executor service for thread dispatching */
-    private ListeningExecutorService executorService;
+    /** seconds to wait for running splits to complete when stopping, before interrupting them */
+    private static final long STOP_TIMEOUT_SECONDS = 10;
+
+    /** executor service for thread dispatching, null unless started */
+    private volatile ListeningExecutorService executorService;
+
+    /** the executor service was provided, so it is not started and stopped by this invoker */
+    private final boolean providedExecutorService;
+
+    /** number of threads the started executor service was created with */
+    private int startedThreads;
 
     /** does this component require the full flowEvent or just the payload */
     Boolean requiresFullEventForInvocation;
 
     /** handle to any exceptions called back from the future task */
-    Throwable callbackException;
+    volatile Throwable callbackException;
 
     /** handle to the failed tasks flow invocation context */
     FlowInvocationContext failedTaskFlowInvocationContext;
 
     /**
-     * Constructor
-     * @param executorService the ExecutorService used to invoke the subFlow component(s)
+     * Constructor for an invoker which creates its threads, as many as configured, when the flow starts and
+     * releases them when the flow stops.
      */
+    public ConcurrentSplitterFlowElementInvoker()
+    {
+        super( new ConcurrentSplitterInvokerConfiguration() );
+        this.providedExecutorService = false;
+    }
+
+    /**
+     * Constructor for an invoker using the given threads. These are kept when the flow stops, are only released when
+     * the module is shut down, and ignore the configured number of threads.
+     *
+     * @param executorService the ExecutorService used to invoke the subFlow component(s)
+     * @deprecated use {@link #ConcurrentSplitterFlowElementInvoker()} so that the threads are managed with the flow
+     */
+    @Deprecated
     public ConcurrentSplitterFlowElementInvoker(ExecutorService executorService)
     {
         super( new ConcurrentSplitterInvokerConfiguration() );
@@ -95,7 +128,96 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
             throw new IllegalArgumentException("executorService cannot be 'null'");
         }
         this.executorService = MoreExecutors.listeningDecorator(executorService);
+        this.providedExecutorService = true;
+    }
 
+    @Override
+    public synchronized void start(String moduleName, String flowName, FlowElement<?> flowElement)
+    {
+        validateTransitions(flowElement);
+        if(this.providedExecutorService)
+        {
+            return;
+        }
+
+        int concurrentThreads = this.configuration.getConcurrentThreads();
+        if(concurrentThreads < 1)
+        {
+            throw new IllegalArgumentException("FlowElement [" + flowElement.getComponentName()
+                + "] contains a concurrent Splitter which requires at least 1 concurrent thread, but is configured with ["
+                + concurrentThreads + "]");
+        }
+
+        if(this.executorService != null)
+        {
+            if(this.startedThreads == concurrentThreads)
+            {
+                // already started, this is a restart of the flow by a recovery
+                return;
+            }
+            stop();
+        }
+
+        String threadName = moduleName + "-" + flowName + "-" + flowElement.getComponentName() + "-split-";
+        AtomicInteger threadNumber = new AtomicInteger();
+        this.executorService = MoreExecutors.listeningDecorator( Executors.newFixedThreadPool(concurrentThreads,
+            runnable -> new Thread(runnable, threadName + threadNumber.incrementAndGet())) );
+        this.startedThreads = concurrentThreads;
+        logger.info("Started [" + concurrentThreads + "] threads for concurrent Splitter [" + flowElement.getComponentName() + "]");
+    }
+
+    @Override
+    public synchronized void stop()
+    {
+        if(this.providedExecutorService || this.executorService == null)
+        {
+            return;
+        }
+
+        ListeningExecutorService stoppingExecutorService = this.executorService;
+        this.executorService = null;
+        stoppingExecutorService.shutdown();
+        try
+        {
+            if(!stoppingExecutorService.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            {
+                logger.warn("Concurrent Splitter still has running splits after [" + STOP_TIMEOUT_SECONDS + "] seconds. Interrupting them.");
+                cancelAll(stoppingExecutorService);
+            }
+        }
+        catch(InterruptedException e)
+        {
+            cancelAll(stoppingExecutorService);
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Interrupt the running splits and cancel those not started, so that nothing is left waiting for them.
+     * @param executorService
+     */
+    private void cancelAll(ExecutorService executorService)
+    {
+        for(Runnable notStarted:executorService.shutdownNow())
+        {
+            if(notStarted instanceof Future<?> future)
+            {
+                future.cancel(false);
+            }
+        }
+    }
+
+    /**
+     * Ensure there is something downstream of the splitter.
+     * @param flowElement
+     */
+    private void validateTransitions(FlowElement<?> flowElement)
+    {
+        if(getSubFlowTransition(flowElement) == null && getDefaultTransition(flowElement) == null)
+        {
+            throw new InvalidFlowException("FlowElement [" + flowElement.getComponentName() + "] contains a concurrent Splitter, but it has no 'subFlow' or 'default' transition! "
+                + "concurrent Splitter should never be the last component in a flow");
+        }
     }
 
     @Override
@@ -108,21 +230,24 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
     public FlowElement invoke(List<FlowEventListener> flowEventListeners, String moduleName, String flowName, final FlowInvocationContext flowInvocationContext, FlowEvent flowEvent, FlowElement<Splitter> flowElement)
     {
 
+        ListeningExecutorService executorService = this.executorService;
+        if(executorService == null)
+        {
+            throw new IllegalStateException("FlowElement [" + flowElement.getComponentName() + "] contains a concurrent Splitter which has not been started. "
+                + "It is started and stopped with the flow.");
+        }
+
         notifyListenersBeforeElement(flowEventListeners, moduleName, flowName, flowEvent, flowElement);
         FlowElementInvocation<Object,?> flowElementInvocation = beginFlowElementInvocation(flowInvocationContext, flowElement, flowEvent);
 
+        validateTransitions(flowElement);
         FlowElement nextSubFlowElement = getSubFlowTransition(flowElement);
+        FlowElement nextMainFlowElement = getDefaultTransition(flowElement);
         if (nextSubFlowElement == null)
         {
-            throw new InvalidFlowException("FlowElement [" + flowElement.getComponentName() + "] contains a concurrent Splitter, but it has no 'subFlow' transition! "
-                    + "concurrent Splitter should never be the last component in a flow");
-        }
-
-        FlowElement nextMainFlowElement = getDefaultTransition(flowElement);
-        if (nextMainFlowElement == null)
-        {
-            throw new InvalidFlowException("FlowElement [" + flowElement.getComponentName() + "] contains a concurrent Splitter, but it has no 'default' transition! "
-                    + "concurrent Splitter should never be the last component in a flow");
+            // everything after the splitter is invoked concurrently for each split, so there is nothing to continue with
+            nextSubFlowElement = nextMainFlowElement;
+            nextMainFlowElement = null;
         }
 
         Splitter splitter = flowElement.getFlowComponent();
@@ -175,6 +300,7 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
         // initialise futures task stats
         AtomicInteger count = new AtomicInteger(0);
         callbackException = null;
+        failedTaskFlowInvocationContext = null;
 
         List<ListenableFuture<SplitFlowElement>> futures = new ArrayList<>(payloads.size());
         final List<Object> subFlowPayloads = new ArrayList<>(payloads.size());
@@ -200,7 +326,8 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
             Callable<SplitFlowElement> asyncTask = newAsyncTask(nextFlowElementInRoute, flowEventListeners, moduleName, flowName, asyncTaskFlowInvocationContext, asyncFlowEvent);
             final ListenableFuture<SplitFlowElement> listenableFuture = executorService.submit(asyncTask);
             futures.add(listenableFuture);
-            Futures.addCallback(listenableFuture, splitFlowCallback,executorService);
+            // called back on the split's own thread, as by then the executor service may no longer accept tasks
+            Futures.addCallback(listenableFuture, splitFlowCallback, MoreExecutors.directExecutor());
 
             if(callbackException != null)
             {
@@ -237,13 +364,22 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
                 }
             }
 
-            flowInvocationContext.combine(failedTaskFlowInvocationContext);
+            if(failedTaskFlowInvocationContext != null)
+            {
+                flowInvocationContext.combine(failedTaskFlowInvocationContext);
+            }
             if(callbackException instanceof RuntimeException exception)
             {
                 throw exception;
             }
 
             throw new SplitterException(callbackException);
+        }
+
+        if(nextMainFlowElement == null)
+        {
+            // all the splits have completed and there is no main flow to continue with
+            return null;
         }
 
         // sub flow has now executed and returned the list of payloads, continue with main flow in thread
@@ -347,6 +483,12 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
         }
 
         public void onSuccess(SplitFlowElement splitFlowElement) {
+            if(splitFlowElement == null)
+            {
+                onFailure(new InterruptedException("Concurrent split was interrupted before it completed"));
+                return;
+            }
+
             // we need to sync since the underlying Lists are not
             synchronized (mutex)
             {
@@ -471,10 +613,14 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
     @Override
     public void destroy()
     {
-        if (executorService != null)
+        if (this.providedExecutorService)
         {
             logger.info("ConcurrentSplitterFlowElement shutting down executorService");
             executorService.shutdown();
+        }
+        else
+        {
+            stop();
         }
     }
 

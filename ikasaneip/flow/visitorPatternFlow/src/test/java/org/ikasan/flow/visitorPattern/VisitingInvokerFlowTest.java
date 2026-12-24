@@ -64,6 +64,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 import java.util.ArrayList;
@@ -973,6 +974,77 @@ public class VisitingInvokerFlowTest
 
     }
 
+    interface ManagedInvoker extends FlowElementInvoker, ManagedFlowElementInvoker
+    {
+    }
+
+    /**
+     * Invokers holding resources are started before the managed resources and consumer, and stopped after them.
+     */
+    @Test
+    public void test_managed_invokers_are_started_and_stopped_with_the_flow()
+    {
+        ManagedInvoker managedInvoker = Mockito.mock(ManagedInvoker.class);
+        VisitingInvokerFlow flow = flowWithManagedInvoker(managedInvoker);
+
+        flow.start();
+        InOrder startOrder = Mockito.inOrder(managedInvoker, managedResource, consumer);
+        startOrder.verify(managedInvoker).start("moduleName", "flowName", managedResourceFlowElement1);
+        startOrder.verify(managedResource).startManagedResource();
+        startOrder.verify(consumer).start();
+        Mockito.verify(managedInvoker, Mockito.never()).stop();
+
+        flow.stop();
+        InOrder stopOrder = Mockito.inOrder(managedInvoker, managedResource, consumer);
+        stopOrder.verify(consumer).stop();
+        stopOrder.verify(managedResource).stopManagedResource();
+        stopOrder.verify(managedInvoker).stop();
+    }
+
+    @Test
+    public void test_managed_invokers_are_stopped_and_started_by_a_recovery()
+    {
+        ManagedInvoker managedInvoker = Mockito.mock(ManagedInvoker.class);
+        VisitingInvokerFlow flow = flowWithManagedInvoker(managedInvoker);
+
+        flow.start();
+        flow.stopFlowDueToRecoveryAttemptFailing();
+        Mockito.verify(managedInvoker).stop();
+
+        flow.startFlowDueToRecoveryAttempt();
+        Mockito.verify(managedInvoker, Mockito.times(2)).start("moduleName", "flowName", managedResourceFlowElement1);
+    }
+
+    @Test
+    public void test_managed_invokers_are_stopped_when_the_flow_fails_to_start()
+    {
+        ManagedInvoker managedInvoker = Mockito.mock(ManagedInvoker.class);
+        VisitingInvokerFlow flow = flowWithManagedInvoker(managedInvoker);
+        Mockito.doThrow(new RuntimeException("test invoker start failure")).when(managedInvoker)
+            .start(Mockito.any(), Mockito.any(), Mockito.any());
+
+        Assert.assertThrows(RuntimeException.class, flow::start);
+
+        Mockito.verify(managedInvoker).stop();
+        Mockito.verify(consumer, Mockito.never()).start();
+    }
+
+    private VisitingInvokerFlow flowWithManagedInvoker(ManagedInvoker managedInvoker)
+    {
+        VisitingInvokerFlow flow = new VisitingInvokerFlow("flowName", "moduleName", flowConfiguration,
+            null, recoveryManager, exclusionService, serialiserFactory);
+        flow.setManagedResourceRecoveryManagerFactory(managedResourceRecoveryManagerFactory);
+
+        Mockito.when(managedResourceFlowElement1.getFlowElementInvoker()).thenReturn(managedInvoker);
+        Mockito.when(managedResourceFlowElement1.getFlowComponent()).thenReturn(managedResource);
+        Mockito.when(managedResource.isCriticalOnStartup()).thenReturn(true);
+        Mockito.when(flowConfiguration.getManagedInvokerFlowElements()).thenReturn(List.of(managedResourceFlowElement1));
+        Mockito.when(flowConfiguration.getManagedResourceFlowElements()).thenReturn(List.of(managedResourceFlowElement1));
+        Mockito.when(flowConfiguration.getConsumerFlowElement()).thenReturn(consumerFlowElement);
+        Mockito.when(consumerFlowElement.getFlowComponent()).thenReturn(consumer);
+        return flow;
+    }
+
     /**
      * Test successful flow start regardless of a managed resource successfully
      * starting. We ignore managed resource start failures as these could
@@ -1036,6 +1108,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -1049,6 +1122,7 @@ public class VisitingInvokerFlowTest
         Mockito.verifyNoMoreInteractions(recoveryManager);
 
         Mockito.verify(exclusionFlowConfiguration).getManagedResourceFlowElements();
+        Mockito.verify(exclusionFlowConfiguration).getManagedInvokerFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getConfiguredResourceFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getFlowElementInvokerConfiguredResources();
         Mockito.verify(exclusionFlowConfiguration).getErrorReportingServiceAwareFlowElements();
@@ -1164,6 +1238,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(3)).getConsumerFlowElement();
         Mockito.verify(flowConfiguration, Mockito.times(2)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(2)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
@@ -1733,6 +1808,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(7)).getConsumerFlowElement();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
@@ -1848,6 +1924,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(7)).getConsumerFlowElement();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
@@ -2066,6 +2143,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2083,6 +2161,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(exclusionFlowConfiguration).getConfiguredResourceFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getErrorReportingServiceAwareFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getManagedResourceFlowElements();
+        Mockito.verify(exclusionFlowConfiguration).getManagedInvokerFlowElements();
         Mockito.verifyNoMoreInteractions(exclusionFlowConfiguration);
 
         Mockito.verifyNoMoreInteractions(managedResource);
@@ -2188,6 +2267,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2205,6 +2285,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(exclusionFlowConfiguration).getConfiguredResourceFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getErrorReportingServiceAwareFlowElements();
         Mockito.verify(exclusionFlowConfiguration).getManagedResourceFlowElements();
+        Mockito.verify(exclusionFlowConfiguration).getManagedInvokerFlowElements();
         Mockito.verifyNoMoreInteractions(exclusionFlowConfiguration);
 
         Mockito.verifyNoMoreInteractions(managedResource);
@@ -2309,6 +2390,7 @@ public class VisitingInvokerFlowTest
             Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+            Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2421,6 +2503,7 @@ public class VisitingInvokerFlowTest
             Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+            Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2537,6 +2620,7 @@ public class VisitingInvokerFlowTest
             Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+            Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
             Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2647,6 +2731,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2771,6 +2856,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2870,6 +2956,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -2949,6 +3036,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -3030,6 +3118,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -3165,6 +3254,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -3348,6 +3438,7 @@ public class VisitingInvokerFlowTest
         Mockito.verify(flowConfiguration, Mockito.times(1)).getDynamicConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(flowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(flowConfiguration, Mockito.times(1)).getFlowElements();
@@ -3355,6 +3446,7 @@ public class VisitingInvokerFlowTest
         Mockito.verifyNoMoreInteractions(flowConfiguration);
 
         Mockito.verify(exclusionFlowConfiguration, Mockito.times(1)).getManagedResourceFlowElements();
+        Mockito.verify(exclusionFlowConfiguration, Mockito.times(1)).getManagedInvokerFlowElements();
         Mockito.verify(exclusionFlowConfiguration, Mockito.times(1)).getFlowElementInvokerConfiguredResources();
         Mockito.verify(exclusionFlowConfiguration, Mockito.times(1)).getConfiguredResourceFlowElements();
         Mockito.verify(exclusionFlowConfiguration, Mockito.times(1)).getErrorReportingServiceAwareFlowElements();

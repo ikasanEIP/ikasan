@@ -80,4 +80,25 @@ public interface Route
 	 * @return
      */
 	public List<Route> getNestedRoutes();
+
+	/**
+	 * Add a flow element to the end of the route together with its sub-flow, the route a concurrent splitter
+	 * invokes for each split.
+	 * @param flowElement
+	 * @param subFlow
+	 */
+	default void addFlowElement(FlowElement flowElement, Route subFlow)
+	{
+		throw new UnsupportedOperationException("This route does not support sub-flows");
+	}
+
+	/**
+	 * Get the sub-flow of a flow element within this route.
+	 * @param flowElement
+	 * @return the sub-flow or null if the flow element has none
+	 */
+	default Route getSubFlow(FlowElement flowElement)
+	{
+		return null;
+	}
 }

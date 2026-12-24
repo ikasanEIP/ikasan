@@ -64,7 +64,6 @@ import org.springframework.beans.factory.FactoryBean;
 
 import java.util.LinkedHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Spring based Factory Bean for the creation of FlowElements.
@@ -317,7 +316,9 @@ public class FlowElementFactory<COMPONENT,CONFIGURATION> implements FactoryBean<
             }
             else if(concurrentThreads > 0)
             {
-                flowElementInvoker = new ConcurrentSplitterFlowElementInvoker( Executors.newFixedThreadPool(this.concurrentThreads) );
+                ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker();
+                concurrentSplitterFlowElementInvoker.getConfiguration().setConcurrentThreads(this.concurrentThreads);
+                flowElementInvoker = concurrentSplitterFlowElementInvoker;
             }
             else
             {

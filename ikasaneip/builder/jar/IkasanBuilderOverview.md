@@ -91,6 +91,7 @@ A flow is a chain of components. The `FlowBuilder` provides methods for adding d
 - **`converter(name, component)`**: Transforms the message payload from one format to another.
 - **`translator(name, component)`**: Enriches or modifies the message payload.
 - **`splitter(name, component)`**: Splits a single message into multiple messages.
+- **`concurrentSplitter(name, component, configuration, subFlow)`**: Splits a single message into multiple messages and processes them concurrently. See [Concurrent Splitting](#concurrent-splitting).
 - **`filter(name, component)`**: Decides whether a message should continue in the flow.
 - **`broker(name, component)`**: A content-based router.
 - **`producer(name, component)`**: The endpoint of a flow or a flow branch.
@@ -116,6 +117,24 @@ Flow srrFlow = moduleBuilder.getFlowBuilder("SRR Flow")
         .otherwise(builderFactory.getRouteBuilder().producer("defaultProducer", defaultProducer))
     .build();
 ```
+
+### Concurrent Splitting
+
+`concurrentSplitter` takes each split through a sub-flow, a `Route`, on its own thread. Once all the splits have completed the sub-flow, the flow continues with the components after the splitter.
+
+```java
+Flow concurrentFlow = moduleBuilder.getFlowBuilder("Concurrent Flow")
+    .consumer("myConsumer", myConsumer)
+    .concurrentSplitter("mySplitter", mySplitter,
+        Configuration.concurrentSplitterInvoker().setConcurrentThreads(5),
+        builderFactory.getRouteBuilder()
+            .converter("splitConverter", splitConverter)
+            .producer("splitProducer", splitProducer))
+    .producer("myProducer", myProducer)
+    .build();
+```
+
+`Configuration` is `org.ikasan.builder.invoker.Configuration`. See [Concurrent Splitters](../../component/splitter/ConcurrentSplitter.md) for the options and for how the threads are managed.
 
 ## Auto-Configuration
 

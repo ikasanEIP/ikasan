@@ -55,9 +55,9 @@ import org.ikasan.spec.component.splitting.Splitter;
 import org.ikasan.spec.component.transformation.Converter;
 import org.ikasan.spec.component.transformation.Translator;
 import org.ikasan.spec.event.EventFactory;
+import org.ikasan.spec.flow.FlowElement;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.List;
 
 /**
  * Default route builder.
@@ -188,10 +188,7 @@ public class RouteBuilder
 
     public RouteBuilder concurrentSplitter(String name, Splitter splitter)
     {
-        ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration = new ConcurrentSplitterInvokerConfiguration();
-        ExecutorService executorService = Executors.newFixedThreadPool(concurrentSplitterInvokerConfiguration.getConcurrentThreads());
-        this.route.addFlowElement(new FlowElementImpl(name, splitter, new ConcurrentSplitterFlowElementInvoker(executorService)));
-        return this;
+        return this.concurrentSplitter(name, splitter, new ConcurrentSplitterInvokerConfiguration());
     }
 
     public RouteBuilder concurrentSplitter(String name, Builder<Splitter> concurrentSplitterBuilder)
@@ -201,8 +198,7 @@ public class RouteBuilder
 
     public RouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration)
     {
-        ExecutorService executorService = Executors.newFixedThreadPool(concurrentSplitterInvokerConfiguration.getConcurrentThreads());
-        ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker(executorService);
+        ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker();
         concurrentSplitterFlowElementInvoker.setConfiguration(concurrentSplitterInvokerConfiguration);
         this.route.addFlowElement(new FlowElementImpl(name, splitter, concurrentSplitterFlowElementInvoker));
         return this;
@@ -221,6 +217,66 @@ public class RouteBuilder
     public RouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder)
     {
         return this.concurrentSplitter(name, splitter, concurrentSplitterInvokerConfigurationBuilder.build());
+    }
+
+    /**
+     * Add a concurrent splitter with a sub-flow. Each split is invoked through the sub-flow concurrently. Once all the
+     * splits are through it, the flow continues with the components after the splitter, if there are any.
+     *
+     * @param name the name of the splitter
+     * @param splitter the splitter
+     * @param concurrentSplitterInvokerConfiguration the configuration, such as the number of concurrent threads
+     * @param subFlow the route each split is invoked through
+     * @return this builder
+     */
+    public RouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration, Route subFlow)
+    {
+        ConcurrentSplitterFlowElementInvoker concurrentSplitterFlowElementInvoker = new ConcurrentSplitterFlowElementInvoker();
+        concurrentSplitterFlowElementInvoker.setConfiguration(concurrentSplitterInvokerConfiguration);
+        this.route.addFlowElement(new FlowElementImpl(name, splitter, concurrentSplitterFlowElementInvoker), subFlow);
+        return this;
+    }
+
+    public RouteBuilder concurrentSplitter(String name, Splitter splitter, Route subFlow)
+    {
+        return this.concurrentSplitter(name, splitter, new ConcurrentSplitterInvokerConfiguration(), subFlow);
+    }
+
+    public RouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, Route subFlow)
+    {
+        return this.concurrentSplitter(name, splitterBuilder.build(), subFlow);
+    }
+
+    public RouteBuilder concurrentSplitter(String name, Splitter splitter, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder, Route subFlow)
+    {
+        return this.concurrentSplitter(name, splitter, concurrentSplitterInvokerConfigurationBuilder.build(), subFlow);
+    }
+
+    public RouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, ConcurrentSplitterInvokerConfiguration concurrentSplitterInvokerConfiguration, Route subFlow)
+    {
+        return this.concurrentSplitter(name, splitterBuilder.build(), concurrentSplitterInvokerConfiguration, subFlow);
+    }
+
+    public RouteBuilder concurrentSplitter(String name, Builder<Splitter> splitterBuilder, ConcurrentSplitterInvokerConfigurationBuilder concurrentSplitterInvokerConfigurationBuilder, Route subFlow)
+    {
+        return this.concurrentSplitter(name, splitterBuilder.build(), concurrentSplitterInvokerConfigurationBuilder.build(), subFlow);
+    }
+
+    /**
+     * Build a route which ends with a concurrent splitter that has a sub-flow. Any other route is built from its last
+     * component, for example the producer.
+     *
+     * @return the route
+     */
+    public Route build()
+    {
+        List<FlowElement> flowElements = this.route.getFlowElements();
+        if(flowElements.isEmpty() || this.route.getSubFlow(flowElements.get(flowElements.size() - 1)) == null)
+        {
+            throw new IllegalStateException("Only a concurrent splitter with a sub-flow can be built without a component after it");
+        }
+
+        return this.route;
     }
 
     public RouteBuilder filter(String name, Filter filter)
