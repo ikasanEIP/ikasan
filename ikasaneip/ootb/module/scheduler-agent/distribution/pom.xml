@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.ikasan</groupId>
         <artifactId>scheduler-agent-parent</artifactId>
-        <version>5.2.1-SNAPSHOT</version>
+        <version>5.2.1</version>
     </parent>
 
     <name>Ikasan Enterprise Scheduler Agent Distribution</name>
