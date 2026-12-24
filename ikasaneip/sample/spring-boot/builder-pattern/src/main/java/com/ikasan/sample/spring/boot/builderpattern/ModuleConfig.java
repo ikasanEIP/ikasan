@@ -6,6 +6,10 @@ import org.ikasan.builder.ModuleBuilder;
 import org.ikasan.builder.component.ComponentBuilder;
 import org.ikasan.spec.component.endpoint.EndpointException;
 import org.ikasan.spec.component.endpoint.Producer;
+import org.ikasan.spec.component.splitting.Splitter;
+import org.ikasan.spec.component.splitting.SplitterException;
+import org.ikasan.spec.component.transformation.Converter;
+import org.ikasan.spec.component.transformation.TransformationException;
 import org.ikasan.spec.flow.Flow;
 import org.ikasan.spec.module.Module;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +17,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportResource;
+
+import java.util.List;
 
 @Configuration
 @ImportResource( {
@@ -64,8 +70,13 @@ public class ModuleConfig
         return flowBuilder.withDescription("scheduled flow description")
             .consumer("consumer", componentBuilder.scheduledConsumer().setCronExpression("0/5 * * * * ?").setConfiguredResourceId("configuredResourceId")
                 .setScheduledJobGroupName("scheduledJobGroupName").setScheduledJobName("scheduledJobName").build())
-            .concurrentSplitter("splitterName", componentBuilder.listSplitter(),
-                org.ikasan.builder.invoker.Configuration.concurrentSplitterInvoker().setConcurrentThreads(5))
+            // each split goes through the sub-flow on its own thread
+            .concurrentSplitter("concurrentSplitter", new MySplitter(),
+                org.ikasan.builder.invoker.Configuration.concurrentSplitterInvoker().setConcurrentThreads(3).withSendSplitsAsSinglePayload(true),
+                builderFactory.getRouteBuilder()
+                    .converter("splitConverter", new MyConverter())
+                    .producer("splitProducer", new MyProducer()))
+            // invoked once, with the list of splits, when they have all completed the sub-flow
             .producer("producer", new MyProducer()).build();
     }
 
@@ -94,6 +105,24 @@ public class ModuleConfig
             )
             .build();
 
+    }
+
+    private class MySplitter implements Splitter<Object, String>
+    {
+        @Override
+        public List<String> split(Object payload) throws SplitterException
+        {
+            return List.of("one", "two", "three");
+        }
+    }
+
+    private class MyConverter implements Converter<String, String>
+    {
+        @Override
+        public String convert(String payload) throws TransformationException
+        {
+            return payload.toUpperCase();
+        }
     }
 
     private class MyProducer implements Producer

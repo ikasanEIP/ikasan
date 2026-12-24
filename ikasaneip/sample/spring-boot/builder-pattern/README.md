@@ -5,7 +5,7 @@ The sample is build as fat-jar containing all dependencies and bootstraps as a s
 As majority of core ikasan services depend on persistent store this sample starts up with embedded in memory H2 database.
 
 sample-builder-pattern provides example of integration module using builder pattern. The module contains two flows:
-* Scheduled Flow Name (This flow demonstrates usage of scheduled consumer)
+* Scheduled Flow Name (This flow demonstrates usage of scheduled consumer and of a concurrent splitter with a sub-flow)
   * consumer 
   * producer
 * Jms Flow Name (This flow demonstrates usage of jms Consumer and producer created through builder pattern)

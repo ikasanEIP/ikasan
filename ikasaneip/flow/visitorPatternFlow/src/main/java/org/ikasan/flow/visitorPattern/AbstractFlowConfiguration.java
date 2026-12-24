@@ -48,6 +48,7 @@ import org.ikasan.spec.configuration.ConfigurationService;
 import org.ikasan.spec.configuration.ConfiguredResource;
 import org.ikasan.spec.error.reporting.IsErrorReportingServiceAware;
 import org.ikasan.spec.flow.FlowElement;
+import org.ikasan.spec.flow.ManagedFlowElementInvoker;
 import org.ikasan.spec.management.ManagedResource;
 import org.ikasan.spec.management.ManagedService;
 import org.ikasan.spec.replay.ReplayRecordService;
@@ -74,6 +75,9 @@ public abstract class AbstractFlowConfiguration
 
     /** managed services within the flow */
     protected List<ManagedService> managedServices = new ArrayList<ManagedService>();
+
+    /** flow elements whose invoker is started and stopped with the flow */
+    protected List<FlowElement<?>> managedInvokerFlowElements = new ArrayList<FlowElement<?>>();
 
     /** configured resources within the Ikasan framework space */
     protected List<FlowElement<?>> flowElementInvokerConfiguredResources =
@@ -131,6 +135,11 @@ public abstract class AbstractFlowConfiguration
                 this.managedServices.add( (ManagedService)flowElement.getFlowElementInvoker() );
             }
 
+            if(flowElement.getFlowElementInvoker() instanceof ManagedFlowElementInvoker)
+            {
+                this.managedInvokerFlowElements.add(flowElement);
+            }
+
             if(flowElement.getFlowElementInvoker() instanceof ConfiguredResource)
             {
                 this.flowElementInvokerConfiguredResources.add(flowElement);
@@ -165,6 +174,15 @@ public abstract class AbstractFlowConfiguration
     public List<ManagedService> getManagedServices()
     {
         return this.managedServices;
+    }
+
+    /**
+     * Getter for the flow elements whose invoker is started and stopped with the flow
+     * @return
+     */
+    public List<FlowElement<?>> getManagedInvokerFlowElements()
+    {
+        return this.managedInvokerFlowElements;
     }
 
     public List<FlowElement<ConfiguredResource>> getDynamicConfiguredResourceFlowElements()
