@@ -6,6 +6,7 @@ import org.ikasan.ootb.scheduler.agent.module.component.broker.configuration.Mov
 import org.ikasan.spec.component.endpoint.EndpointException;
 import org.ikasan.spec.scheduled.dryrun.DryRunModeService;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -23,6 +24,14 @@ public class MoveFileBrokerTest {
 
     @Mock
     DryRunModeService dryRunModeService;
+
+    /**
+     * Git does not keep an empty directory, so create it rather than rely on another test having done so.
+     */
+    @Before
+    public void setup() throws IOException {
+        FileUtils.forceMkdir(new File("src/test/resources/data/archive"));
+    }
 
     @Test(expected = IllegalArgumentException.class)
     public void test_exception_constructor_null_dry_run_service() {
