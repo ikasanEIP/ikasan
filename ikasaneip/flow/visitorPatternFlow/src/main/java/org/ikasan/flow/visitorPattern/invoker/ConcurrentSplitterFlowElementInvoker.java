@@ -305,45 +305,50 @@ public class ConcurrentSplitterFlowElementInvoker extends AbstractFlowElementInv
         List<ListenableFuture<SplitFlowElement>> futures = new ArrayList<>(payloads.size());
         final List<Object> subFlowPayloads = new ArrayList<>(payloads.size());
         SplitFlowCallback splitFlowCallback = new SplitFlowCallback(subFlowPayloads, flowInvocationContext, count);
-        for (Object payload : payloads)
+        // the splits are not in the event's transaction, so this thread does the transactional work of their listeners
+        try(SplitFlowEventListeners splitFlowEventListeners = new SplitFlowEventListeners(flowEventListeners, this.configuration.getConcurrentThreads()))
         {
-            FlowEvent asyncFlowEvent;
-            if(payload instanceof FlowEvent event)
+            for (Object payload : payloads)
             {
-                asyncFlowEvent =  new FlowEventFactory().newEvent(event.getIdentifier(), event.getPayload());
+                FlowEvent asyncFlowEvent;
+                if(payload instanceof FlowEvent event)
+                {
+                    asyncFlowEvent =  new FlowEventFactory().newEvent(event.getIdentifier(), event.getPayload());
+                }
+                else
+                {
+                    asyncFlowEvent =  new FlowEventFactory().newEvent(flowEvent.getIdentifier(), payload);
+                }
+                notifyListenersAfterElement(flowEventListeners, moduleName, flowName, asyncFlowEvent, flowElement);
+
+                FlowElement nextFlowElementInRoute = nextSubFlowElement;
+
+                // TODO - replace new DefaultFlowInvocationContext with a factory method
+                FlowInvocationContext asyncTaskFlowInvocationContext = new DefaultFlowInvocationContext();
+
+                Callable<SplitFlowElement> asyncTask = newAsyncTask(nextFlowElementInRoute, splitFlowEventListeners.getListeners(), moduleName, flowName, asyncTaskFlowInvocationContext, asyncFlowEvent);
+                final ListenableFuture<SplitFlowElement> listenableFuture = executorService.submit(asyncTask);
+                futures.add(listenableFuture);
+                // called back on the split's own thread, as by then the executor service may no longer accept tasks
+                Futures.addCallback(listenableFuture, splitFlowCallback, MoreExecutors.directExecutor());
+
+                if(callbackException != null)
+                {
+                    break;
+                }
+                splitFlowEventListeners.runPendingWork();
             }
-            else
+
+            while( pendingCallback(payloads, count) )
             {
-                asyncFlowEvent =  new FlowEventFactory().newEvent(flowEvent.getIdentifier(), payload);
-            }
-            notifyListenersAfterElement(flowEventListeners, moduleName, flowName, asyncFlowEvent, flowElement);
-
-            FlowElement nextFlowElementInRoute = nextSubFlowElement;
-
-            // TODO - replace new DefaultFlowInvocationContext with a factory method
-            FlowInvocationContext asyncTaskFlowInvocationContext = new DefaultFlowInvocationContext();
-
-            Callable<SplitFlowElement> asyncTask = newAsyncTask(nextFlowElementInRoute, flowEventListeners, moduleName, flowName, asyncTaskFlowInvocationContext, asyncFlowEvent);
-            final ListenableFuture<SplitFlowElement> listenableFuture = executorService.submit(asyncTask);
-            futures.add(listenableFuture);
-            // called back on the split's own thread, as by then the executor service may no longer accept tasks
-            Futures.addCallback(listenableFuture, splitFlowCallback, MoreExecutors.directExecutor());
-
-            if(callbackException != null)
-            {
-                break;
-            }
-        }
-
-        while( pendingCallback(payloads, count) )
-        {
-            try
-            {
-                Thread.sleep(1);
-            }
-            catch(InterruptedException e)
-            {
-                logger.warn("Sleep interrupted", e);
+                try
+                {
+                    splitFlowEventListeners.awaitAndRunPendingWork(1);
+                }
+                catch(InterruptedException e)
+                {
+                    logger.warn("Wait for splits interrupted", e);
+                }
             }
         }
 

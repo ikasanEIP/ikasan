@@ -73,7 +73,14 @@ Components in the sub-flow are invoked by several threads at the same time, so t
 
 The splits do not run on the thread of the consumer, so they are not part of its transaction. Anything the sub-flow writes, sends or acknowledges stays done if the flow later fails and rolls back, and is done again if the event is retried.
 
-This includes wiretaps on the components of the sub-flow. Each one is also written with its own database connection, which has two consequences:
+Wiretaps on the components of the sub-flow are the exception. The payload is captured on the split thread, at the time of the wiretap, but it is saved by the thread of the consumer, in the event's transaction. So they are committed and rolled back with the event, as wiretaps on the rest of the flow are:
 
-- **Size the connection pool for them.** Allow for at least as many connections as there are split threads and consumers running at the same time across the flows of the module, with the `datasource.max.pool.size` property (8 by default). A wiretap that cannot get a connection waits, 30 seconds by default, and is then lost, with only an error in the log.
-- **Avoid wiretaps on sub-flows that do very little work for each split**, above all with a remote database, as writing the wiretap can take longer than the work itself.
+| Outcome of the event | Wiretaps on the sub-flow |
+| --- | --- |
+| Success | Committed with the event |
+| Rollback, for example to retry or exclude the event | None are kept for that attempt |
+| A split fails and the exception is ignored | Those captured before the failure are committed |
+
+The consumer's thread saves them while it waits for the splits, over one database connection for each event. When there are more than it can keep up with, the splits wait for it. The event can then take longer than it would without wiretaps, above all with a remote database, so avoid wiretaps on sub-flows that do very little work for each split.
+
+A `FlowEventListener` of your own is called on the split threads, outside the transaction. To have it do its transactional work in the event's transaction, implement `DeferrableFlowEventListener`. A `FlowEventJob` of your own can do the same by overriding the `execute` method that takes `transactionalWork`.

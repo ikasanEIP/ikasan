@@ -43,7 +43,7 @@ package org.ikasan.wiretap.listener;
 import org.ikasan.spec.dashboard.DashboardRestService;
 import org.ikasan.spec.flow.FlowElement;
 import org.ikasan.spec.flow.FlowEvent;
-import org.ikasan.spec.flow.FlowEventListener;
+import org.ikasan.spec.flow.DeferrableFlowEventListener;
 import org.ikasan.spec.management.FlowEventListenerMaintenanceService;
 import org.ikasan.spec.module.ModuleService;
 import org.ikasan.spec.trigger.Trigger;
@@ -58,6 +58,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -75,7 +76,7 @@ import java.util.stream.Collectors;
  * 
  * @author Ikasan Development Team
  */
-public class JobAwareFlowEventListener implements FlowEventListener, FlowEventListenerMaintenanceService<FlowEventJob>,
+public class JobAwareFlowEventListener implements DeferrableFlowEventListener, FlowEventListenerMaintenanceService<FlowEventJob>,
                                                   TriggerService
 {
 
@@ -207,7 +208,13 @@ public class JobAwareFlowEventListener implements FlowEventListener, FlowEventLi
     @Override
     public void beforeFlowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event)
     {
-        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.BEFORE.getDescription());
+        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.BEFORE.getDescription(), null);
+    }
+
+    @Override
+    public void beforeFlowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event, Consumer<Runnable> transactionalWork)
+    {
+        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.BEFORE.getDescription(), transactionalWork);
     }
 
     /*
@@ -222,10 +229,16 @@ public class JobAwareFlowEventListener implements FlowEventListener, FlowEventLi
     @Override
     public void afterFlowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event)
     {
-        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.AFTER.getDescription());
+        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.AFTER.getDescription(), null);
     }
 
-    private void flowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event, String location)
+    @Override
+    public void afterFlowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event, Consumer<Runnable> transactionalWork)
+    {
+        flowElement(moduleName,flowName,flowElement,event,TriggerRelationship.AFTER.getDescription(), transactionalWork);
+    }
+
+    private void flowElement(String moduleName, String flowName, FlowElement flowElement, FlowEvent event, String location, Consumer<Runnable> transactionalWork)
     {
         if(!triggersLoaded)
         {
@@ -237,7 +250,7 @@ public class JobAwareFlowEventListener implements FlowEventListener, FlowEventLi
         List<Trigger> afterElementTriggers = this.triggers.get(key);
         if(afterElementTriggers != null && afterElementTriggers.size() > 0)
         {
-            fireTriggers(moduleName, flowName, event, afterElementTriggers, location + " " + flowElementName);
+            fireTriggers(moduleName, flowName, event, afterElementTriggers, location + " " + flowElementName, transactionalWork);
         }
     }
 
@@ -251,8 +264,9 @@ public class JobAwareFlowEventListener implements FlowEventListener, FlowEventLi
      * @param event - The event
      * @param associatedTriggers - The associated triggers to fire
      * @param location - The location of the listener
+     * @param transactionalWork - Takes work for the event's transaction, null if this thread has it
      */
-    private void fireTriggers(String moduleName, String flowName, FlowEvent event, List<Trigger> associatedTriggers, String location)
+    private void fireTriggers(String moduleName, String flowName, FlowEvent event, List<Trigger> associatedTriggers, String location, Consumer<Runnable> transactionalWork)
     {
         for (Trigger associatedTrigger : associatedTriggers)
         {
@@ -264,7 +278,15 @@ public class JobAwareFlowEventListener implements FlowEventListener, FlowEventLi
             }
             else
             {
-                flowEventAgent.execute(location, moduleName, flowName, event, new HashMap<String, String>(associatedTrigger.getParams()));
+                Map<String, String> params = new HashMap<String, String>(associatedTrigger.getParams());
+                if (transactionalWork == null)
+                {
+                    flowEventAgent.execute(location, moduleName, flowName, event, params);
+                }
+                else
+                {
+                    flowEventAgent.execute(location, moduleName, flowName, event, params, transactionalWork);
+                }
             }
         }
     }
