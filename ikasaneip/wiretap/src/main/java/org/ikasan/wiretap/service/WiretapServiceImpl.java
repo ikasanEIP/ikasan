@@ -60,6 +60,7 @@ import org.springframework.beans.factory.InitializingBean;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
@@ -204,16 +205,22 @@ public class WiretapServiceImpl implements WiretapService<FlowEvent,PagedSearchR
      */
     public void tapEvent(FlowEvent event, String componentName, String moduleName, String flowName, Long timeToLive)
     {
-        long expiry = System.currentTimeMillis() + (timeToLive * 60000l);
-        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent(moduleName, flowName, componentName, event, expiry);
-        this.wiretapDao.save(wiretapEvent);
-        if (logger.isDebugEnabled())
-        {
-            logger.debug("Created wiretapFlowEvent [" + wiretapEvent.toString() + "]");
-        }
+        tapEvent(event, componentName, moduleName, flowName, timeToLive, Runnable::run);
     }
 
-    
+    @Override
+    public void tapEvent(FlowEvent event, String componentName, String moduleName, String flowName, Long timeToLive, Consumer<Runnable> transactionalWork)
+    {
+        long expiry = System.currentTimeMillis() + (timeToLive * 60000l);
+        WiretapEvent wiretapEvent = wiretapEventFactory.newEvent(moduleName, flowName, componentName, event, expiry);
+        transactionalWork.accept(() -> {
+            this.wiretapDao.save(wiretapEvent);
+            if (logger.isDebugEnabled())
+            {
+                logger.debug("Created wiretapFlowEvent [" + wiretapEvent.toString() + "]");
+            }
+        });
+    }
 
     @Override
     public void afterPropertiesSet() throws Exception

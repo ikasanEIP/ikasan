@@ -42,6 +42,7 @@ package org.ikasan.spec.wiretap;
 
 import java.util.Date;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * This Service allows <code>FlowEvent</code>s to be dumped out at runtime for later
@@ -120,6 +121,25 @@ public interface WiretapService<RUNTIMEEVENT,PAGEDRESULT,IDENTIFIER>
      *            <code>WiretapFlowEvents</code> should expire
      */
     public void tapEvent(RUNTIMEEVENT event, String componentName, String moduleName, String flowName, Long timeToLive);
+
+    /**
+     * As {@link #tapEvent(Object, String, String, String, Long)}, for a thread that is not part of the event's
+     * transaction. The snapshot is taken now, and saving it is handed over to be done in that transaction.
+     *
+     * Services which do not support this save the snapshot now.
+     *
+     * @param event - FlowEvent to snapshot
+     * @param componentName - name of the component
+     * @param moduleName - name of the <code>Module</code>
+     * @param flowName - name of the <code>Flow</code>
+     * @param timeToLive - no of minutes from now until
+     *            <code>WiretapFlowEvents</code> should expire
+     * @param transactionalWork - takes the work to be run in the event's transaction
+     */
+    public default void tapEvent(RUNTIMEEVENT event, String componentName, String moduleName, String flowName, Long timeToLive, Consumer<Runnable> transactionalWork)
+    {
+        tapEvent(event, componentName, moduleName, flowName, timeToLive);
+    }
 
     /**
      * Causes all <code>WiretapFlowEvent</code>s that are past their expiry to be

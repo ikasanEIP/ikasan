@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger; import org.slf4j.LoggerFactory;
 import org.ikasan.spec.flow.FlowEvent;
@@ -110,6 +111,17 @@ public class WiretapEventJob implements FlowEventJob
      */
     public void execute(String location, String moduleName, String flowName, FlowEvent event, Map<String, String> params)
     {
+        wiretapService.tapEvent(event, location, moduleName, flowName, getTimeToLive(params));
+    }
+
+    @Override
+    public void execute(String location, String moduleName, String flowName, FlowEvent event, Map<String, String> params, Consumer<Runnable> transactionalWork)
+    {
+        wiretapService.tapEvent(event, location, moduleName, flowName, getTimeToLive(params), transactionalWork);
+    }
+
+    private Long getTimeToLive(Map<String, String> params)
+    {
         Long timeToLive = ONE_WEEK;
         String timeToLiveString = params.get(TIME_TO_LIVE_PARAM);
         if (timeToLiveString != null)
@@ -127,7 +139,7 @@ public class WiretapEventJob implements FlowEventJob
         {
             logger.debug("about to wiretap with timeToLive=[" + timeToLive + "]");
         }
-        wiretapService.tapEvent(event, location, moduleName, flowName, timeToLive);
+        return timeToLive;
     }
 
     /*

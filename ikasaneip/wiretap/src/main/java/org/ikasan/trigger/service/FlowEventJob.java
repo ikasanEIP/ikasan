@@ -44,6 +44,7 @@ import org.ikasan.spec.flow.FlowEvent;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 
 /**
@@ -63,6 +64,22 @@ public interface FlowEventJob
      * @param params - The parameters for the Job
      */
     public void execute(String location, String moduleName, String flowName, FlowEvent event, Map<String, String> params);
+
+    /**
+     * Execute the Flow FlowEvent Job on a thread that is not part of the event's transaction. Jobs with transactional
+     * work should override this to hand it over, by default everything is done now.
+     *
+     * @param location - The location of the FlowEvent
+     * @param moduleName - The name of the module
+     * @param flowName - The name of the flow
+     * @param event - The FlowEvent, which may be changed once this returns
+     * @param params - The parameters for the Job
+     * @param transactionalWork - Takes the work to be run in the event's transaction
+     */
+    public default void execute(String location, String moduleName, String flowName, FlowEvent event, Map<String, String> params, Consumer<Runnable> transactionalWork)
+    {
+        execute(location, moduleName, flowName, event, params);
+    }
 
     /**
      * Returns a List of all specifiable parameters that will be respected when
