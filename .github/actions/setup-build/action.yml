@@ -35,8 +35,11 @@ runs:
         MAVEN_VERSION: ${{ inputs.maven-version }}
       run: curl -fsSL "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" | tar zxf - -C "$HOME"
 
-    - name: Put Maven on the PATH
+    # The archetype tests run Maven through maven-invoker, which finds it from M2_HOME.
+    - name: Set M2_HOME and put Maven on the PATH
       shell: bash
       env:
         MAVEN_VERSION: ${{ inputs.maven-version }}
-      run: echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
+      run: |
+        echo "M2_HOME=$HOME/apache-maven-${MAVEN_VERSION}" >> "$GITHUB_ENV"
+        echo "$HOME/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
