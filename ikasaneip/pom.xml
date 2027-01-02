@@ -339,7 +339,7 @@
         <version.org.aspectj>1.9.21</version.org.aspectj>
         <version.org.aspectjrt>1.9.21</version.org.aspectjrt>
         <version.jakarta.servlet>6.1.0-M1</version.jakarta.servlet>
-        <version.activemq>6.2.7</version.activemq>
+        <version.activemq>6.2.8</version.activemq>
         <version.geronimo.spec>1.4-rc3</version.geronimo.spec>
         <version.geronimo.jms.spec>1.1.1</version.geronimo.jms.spec>
         <version.jakarta.jms-api>3.1.0</version.jakarta.jms-api>
